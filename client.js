@@ -435,6 +435,42 @@ const MAX_UPLOAD_MB = 100
     }
 
     /**
+     * Open a workbook handed over by another plugin (for example the XLSX
+     * restricted editor). The editor may pass a dataset id it already opened,
+     * or a path for this panel to open itself.
+     * @param {object} detail - { sessionId, datasetId?, path?, baseDir?, sheet? }
+     * @returns {Promise<void>}
+     */
+    async function openFromEditor(detail) {
+      if (detail === null || typeof detail !== 'object') return
+      const sessionId = typeof detail.sessionId === 'string' ? detail.sessionId : null
+      let datasetId = typeof detail.datasetId === 'string' ? detail.datasetId : null
+      store.set((state) => ({ ...state, open: true, sessionId, phase: 'loading', error: null, status: null }))
+      if (datasetId === null && typeof detail.path === 'string' && detail.path !== '') {
+        try {
+          const body = await api('/api/data-console/open', {
+            method: 'POST',
+            body: JSON.stringify({
+              path: detail.path,
+              baseDir: detail.baseDir,
+              sheet: detail.sheet,
+              sessionId,
+            }),
+          })
+          datasetId = body.dataset?.id ?? null
+        } catch (error) {
+          store.set((state) => ({ ...state, phase: 'error', error: error.message }))
+          return
+        }
+      }
+      await refreshMeta()
+      if (datasetId !== null) {
+        store.set((state) => ({ ...state, selectedId: datasetId }))
+        await loadProfile(datasetId)
+      }
+    }
+
+    /**
      * Load one page of rows, optionally filtered by a SQL WHERE clause.
      * @param {string} id - dataset id.
      * @param {number} page - zero-based page.
@@ -2437,6 +2473,11 @@ const MAX_UPLOAD_MB = 100
     function apply(ctx) {
       const t = ctx.locale.bind(NS)
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'data-console: dictionaries')
+      ctx.effect(() => {
+        const listener = (event) => { void openFromEditor(event.detail) }
+        window.addEventListener('dsh-data-console:open', listener)
+        return () => window.removeEventListener('dsh-data-console:open', listener)
+      }, 'data-console: open from other plugins')
       ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
         name: 'conversation.input.left',
         id: 'data-console.trigger',
