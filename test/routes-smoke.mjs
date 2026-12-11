@@ -133,6 +133,83 @@ try {
 
   const settings = await call('GET', '/api/data-console/settings')
   check('settings readable', typeof settings.settings.maxFileMB === 'number', `${settings.settings.maxFileMB} MB`)
+  check('settings expose multiSelectionMode', settings.settings.multiSelectionMode === 'separate'
+    || settings.settings.multiSelectionMode === 'append', settings.settings.multiSelectionMode)
+
+  const selectionIds = []
+  const selection = await call('POST', '/api/data-console/selection', {
+    sessionId: 'smoke-selection',
+    name: 'smoke selection',
+    mode: 'separate',
+    source: { path: temp, sheet: 'Data', range: 'A1:B3', modified: false },
+    columns: ['a', 'b'],
+    rows: [[1, 'x'], [2, 'y']],
+  })
+  selectionIds.push(selection.dataset.id)
+  check('selection opens a dataset', selection.dataset.rows === 2 && selection.dataset.cols === 2
+    && selection.dataset.origin?.sources?.length === 1, `${selection.dataset.id} · ${selection.dataset.origin?.kind}`)
+  const selectionMeta = await call('GET', '/api/data-console/meta?sessionId=smoke-selection')
+  check('selection snapshot stays out of Recent',
+    !selectionMeta.recent.some(entry => entry.path === selection.dataset.path),
+    `${selectionMeta.recent.length} recent entries`)
+
+  const appendOne = await call('POST', '/api/data-console/selection', {
+    sessionId: 'smoke-selection',
+    mode: 'append',
+    source: { path: temp, sheet: 'Data', range: 'A1:B2', modified: true },
+    columns: ['a', 'b'],
+    rows: [[3, 'z']],
+  })
+  selectionIds.push(appendOne.dataset.id)
+  const appendTwo = await call('POST', '/api/data-console/selection', {
+    sessionId: 'smoke-selection',
+    mode: 'append',
+    source: { path: temp, sheet: 'Data', range: 'A1:B2', modified: true },
+    columns: ['a', 'b'],
+    rows: [[4, 'w']],
+  })
+  selectionIds.push(appendTwo.dataset.id)
+  check('append builds one worktable', appendTwo.dataset.origin?.worktable === true
+    && appendTwo.dataset.rows === 2 && appendTwo.dataset.origin.sources.length === 2,
+    `${appendTwo.dataset.rows} rows · ${appendTwo.dataset.origin.sources.length} sources`)
+
+  const mismatch = await fetch(`${base}/api/data-console/selection`, {
+    method: 'POST',
+    headers: { host: authority, cookie: cookie(), 'content-type': 'application/json' },
+    body: JSON.stringify({
+      sessionId: 'smoke-selection',
+      mode: 'append',
+      source: { path: temp, sheet: 'Data', range: 'A1:B2', modified: false },
+      columns: ['a', 'other'],
+      rows: [[5, 'v']],
+    }),
+    signal: AbortSignal.timeout(15000),
+  })
+  const mismatchBody = await mismatch.json()
+  check('append rejects mismatched columns', mismatch.status === 409
+    && mismatchBody.error?.code === 'SCHEMA_MISMATCH', `${mismatch.status} ${mismatchBody.error?.code}`)
+
+  const malformed = await fetch(`${base}/api/data-console/selection`, {
+    method: 'POST',
+    headers: { host: authority, cookie: cookie(), 'content-type': 'application/json' },
+    body: JSON.stringify({
+      sessionId: 'smoke-selection',
+      mode: 'separate',
+      source: { path: temp, sheet: 'Data', range: 'A1:B2', modified: false },
+      columns: ['a', 'b'],
+      rows: [[1]],
+    }),
+    signal: AbortSignal.timeout(15000),
+  })
+  const malformedBody = await malformed.json()
+  check('selection rejects malformed rows', malformed.status === 400
+    && malformedBody.error?.code === 'INVALID_SELECTION', `${malformed.status} ${malformedBody.error?.code}`)
+  for (const id of selectionIds) {
+    await call('POST', '/api/data-console/close', { dataset: id, sessionId: 'smoke-selection' }).catch(() => {})
+  }
+  check('selection snapshot removed on close', !existsSync(selection.dataset.path), selection.dataset.path)
+  check('worktable snapshot removed on close', !existsSync(appendTwo.dataset.path), appendTwo.dataset.path)
+  console.log('PASS  selection datasets closed')
 
   await call('POST', '/api/data-console/close', { dataset: opened, sessionId: 'smoke' })
   opened = null

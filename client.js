@@ -66,13 +66,33 @@ const MAX_UPLOAD_MB = 100
       chart: '图表',
       chartType: '图表类型',
       chartLine: '折线',
+      chartArea: '面积',
       chartBar: '柱状',
+      chartStackedBar: '堆积柱',
+      chartCombo: '组合图',
       chartScatter: '散点',
+      chartBubble: '气泡',
       chartHistogram: '直方图',
       chartBox: '箱线',
       chartHeatmap: '热力',
+      chartPie: '饼图',
+      chartDoughnut: '环形',
+      chartRadar: '雷达',
+      chartWaterfall: '瀑布',
+      chartPareto: '帕累托',
+      chartTreemap: '树状图',
+      chartFunnel: '漏斗图',
+      chartSunburst: '旭日图',
+      chartStock: '股价图',
       chartX: 'X 轴',
       chartY: 'Y 轴',
+      chartBarValue: '柱值',
+      chartLineValue: '折线值',
+      chartOpen: '开盘',
+      chartHigh: '最高',
+      chartLow: '最低',
+      chartClose: '收盘',
+      chartSize: '大小（可选）',
       chartValue: '数值（可选）',
       chartGroup: '分组（可选）',
       chartCols: '列（分组）',
@@ -95,6 +115,10 @@ const MAX_UPLOAD_MB = 100
       maxFileMBHint: '留空使用默认值 256',
       maxRows: '读入行数上限',
       maxRowsHint: '超出后只读前 N 行并提示（默认 5,000,000）',
+      multiSelectionMode: 'Excel 多选区处理方式',
+      multiSelectionHint: '从 Excel 发送选区时使用；发送面板可临时覆盖',
+      multiSelectionSeparate: '各自成为独立数据集',
+      multiSelectionAppend: '自动纵向拼成一张表',
       defaultChartType: '默认图表类型',
       defaultAgg: '默认聚合',
       pythonPath: 'Python 解释器',
@@ -103,6 +127,9 @@ const MAX_UPLOAD_MB = 100
       save: '保存',
       cancel: '取消',
       settingsSaved: '设置已保存',
+      selection: 'Excel 选区',
+      worktable: '工作集',
+      selectionSources: '{count} 个来源',
       memory: '内存',
       truncatedNote: '文件超过行数上限，只读取了前 {rows} 行。',
       filter: '筛选',
@@ -175,13 +202,33 @@ const MAX_UPLOAD_MB = 100
       chart: 'Chart',
       chartType: 'Chart type',
       chartLine: 'Line',
+      chartArea: 'Area',
       chartBar: 'Bar',
+      chartStackedBar: 'Stacked column',
+      chartCombo: 'Combo',
       chartScatter: 'Scatter',
+      chartBubble: 'Bubble',
       chartHistogram: 'Histogram',
       chartBox: 'Box',
       chartHeatmap: 'Heatmap',
+      chartPie: 'Pie',
+      chartDoughnut: 'Doughnut',
+      chartRadar: 'Radar',
+      chartWaterfall: 'Waterfall',
+      chartPareto: 'Pareto',
+      chartTreemap: 'Treemap',
+      chartFunnel: 'Funnel',
+      chartSunburst: 'Sunburst',
+      chartStock: 'Stock',
       chartX: 'X axis',
       chartY: 'Y axis',
+      chartBarValue: 'Bar value',
+      chartLineValue: 'Line value',
+      chartOpen: 'Open',
+      chartHigh: 'High',
+      chartLow: 'Low',
+      chartClose: 'Close',
+      chartSize: 'Size (optional)',
       chartValue: 'Value (optional)',
       chartGroup: 'Group by (optional)',
       chartCols: 'Column (group)',
@@ -204,6 +251,10 @@ const MAX_UPLOAD_MB = 100
       maxFileMBHint: 'Empty uses the default, 256',
       maxRows: 'Max rows to load',
       maxRowsHint: 'Stops after N rows and says so (default 5,000,000)',
+      multiSelectionMode: 'Excel multi-selection handling',
+      multiSelectionHint: 'Used when sending an Excel selection; the send panel can override it for one send',
+      multiSelectionSeparate: 'Separate datasets',
+      multiSelectionAppend: 'Append into one table',
       defaultChartType: 'Default chart type',
       defaultAgg: 'Default aggregation',
       pythonPath: 'Python interpreter',
@@ -212,6 +263,9 @@ const MAX_UPLOAD_MB = 100
       save: 'Save',
       cancel: 'Cancel',
       settingsSaved: 'Settings saved',
+      selection: 'Excel selection',
+      worktable: 'Worktable',
+      selectionSources: '{count} sources',
       memory: 'Memory',
       truncatedNote: 'The file exceeds the row limit; only the first {rows} rows are loaded.',
       filter: 'Filter',
@@ -337,7 +391,7 @@ const MAX_UPLOAD_MB = 100
       folder: { name: '', entries: [], error: null },
       dropBusy: false,
       chart: {
-        spec: { type: 'line', x: '', y: '', group: '', agg: 'mean', bins: 20 },
+        spec: { type: 'line', x: '', y: '', y2: '', group: '', size: '', open: '', high: '', low: '', close: '', agg: 'mean', bins: 20 },
         data: null,
         loading: false,
         error: null,
@@ -634,8 +688,22 @@ const MAX_UPLOAD_MB = 100
         ? current.y
         : (numeric.find(name => name !== x) ?? '')
       const group = names.includes(current.group) ? current.group : ''
-      if (x !== current.x || y !== current.y || group !== current.group) {
-        store.set(state => ({ ...state, chart: { ...state.chart, spec: { ...state.chart.spec, x, y, group } } }))
+      const y2 = numeric.includes(current.y2) && current.y2 !== x && current.y2 !== y
+        ? current.y2
+        : (numeric.find(name => name !== x && name !== y) ?? '')
+      const ohlc = {}
+      for (const key of ['open', 'high', 'low', 'close']) {
+        const used = Object.values(ohlc)
+        ohlc[key] = numeric.includes(current[key])
+          ? current[key]
+          : (numeric.find(name => name !== x && name !== y && name !== y2 && !used.includes(name)) ?? '')
+      }
+      const size = numeric.includes(current.size) && current.size !== x && current.size !== y && current.size !== current.y2
+        ? current.size
+        : (numeric.find(name => name !== x && name !== y && name !== y2 && !Object.values(ohlc).includes(name)) ?? '')
+      if (x !== current.x || y !== current.y || y2 !== current.y2 || group !== current.group
+        || size !== current.size || Object.keys(ohlc).some(key => ohlc[key] !== current[key])) {
+        store.set(state => ({ ...state, chart: { ...state.chart, spec: { ...state.chart.spec, x, y, y2, group, size, ...ohlc } } }))
       }
     }
 
@@ -699,6 +767,38 @@ const MAX_UPLOAD_MB = 100
       } else if (data.kind === 'heatmap') {
         rows.push(['row', ...data.cols])
         data.rows.forEach((row, index) => rows.push([row, ...data.values[index]]))
+      } else if (data.kind === 'pie' || data.kind === 'doughnut') {
+        const total = data.total || data.slices.reduce((sum, slice) => sum + slice.value, 0)
+        rows.push(['name', 'value', 'percent'])
+        for (const slice of data.slices) rows.push([slice.name, slice.value, total ? Math.round((slice.value / total) * 10000) / 100 : 0])
+      } else if (data.kind === 'waterfall') {
+        rows.push(['name', 'value', 'start', 'end'])
+        for (const point of data.points) rows.push([point.name, point.value, point.start, point.end])
+      } else if (data.kind === 'pareto') {
+        rows.push(['name', 'value', 'cumulativePercent'])
+        for (const point of data.points) rows.push([point.name, point.value, point.cumulative])
+      } else if (data.kind === 'bubble') {
+        rows.push(['series', 'x', 'y', 'size'])
+        for (const series of data.series) {
+          for (const point of series.points) rows.push([series.name, point.x, point.y, point.size])
+        }
+      } else if (data.kind === 'treemap') {
+        rows.push(['group', 'name', 'value'])
+        for (const group of data.groups) {
+          for (const leaf of group.leaves) rows.push([group.name, leaf.name, leaf.value])
+        }
+      } else if (data.kind === 'sunburst') {
+        rows.push(['group', 'name', 'value'])
+        for (const group of data.groups) {
+          for (const leaf of group.leaves) rows.push([group.name, leaf.name, leaf.value])
+        }
+      } else if (data.kind === 'stock') {
+        rows.push(['x', 'open', 'high', 'low', 'close'])
+        for (const point of data.points) rows.push([point.x, point.open, point.high, point.low, point.close])
+      } else if (data.kind === 'funnel') {
+        const total = data.total || data.points.reduce((sum, point) => sum + point.value, 0)
+        rows.push(['name', 'value', 'percent'])
+        for (const point of data.points) rows.push([point.name, point.value, total ? Math.round((point.value / total) * 10000) / 100 : 0])
       } else {
         rows.push(['series', 'x', 'y'])
         for (const series of data.series) {
@@ -1112,6 +1212,10 @@ const MAX_UPLOAD_MB = 100
       '.dc-chartbox svg line[stroke="#e5e7eb"]{stroke:var(--dsw-alias-border-l1)}',
       '.dc-chartbox svg line[stroke="#9ca3af"]{stroke:var(--dsw-alias-border-l2)}',
       '.dc-chartbox svg line[stroke="#6b7280"]{stroke:var(--dsw-alias-label-secondary)}',
+      '.dc-chartbox svg polygon[stroke="#e5e7eb"]{stroke:var(--dsw-alias-border-l1)}',
+      '.dc-chartbox svg polygon[stroke="#9ca3af"]{stroke:var(--dsw-alias-border-l2)}',
+      '.dc-chartbox svg circle[fill="#f3f4f6"]{fill:var(--dsw-alias-bg-layer-2)}',
+      '.dc-chartbox svg path[stroke="#ffffff"]{stroke:var(--dsw-alias-bg-layer-1)}',
       '.dc-settings{max-width:680px}',
       '.dc-settingstitle{font-size:14px;margin:0 0 14px}',
       '.dc-settingsrow{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}',
@@ -1459,6 +1563,20 @@ const MAX_UPLOAD_MB = 100
     }
 
     /**
+     * Pick a readable text color for a saturated fill.
+     * @param {string} color - #rrggbb fill.
+     * @returns {string} dark or white text color.
+     */
+    function textOnColor(color) {
+      const hex = String(color).replace('#', '')
+      if (hex.length !== 6) return '#1f2937'
+      const r = parseInt(hex.slice(0, 2), 16)
+      const g = parseInt(hex.slice(2, 4), 16)
+      const b = parseInt(hex.slice(4, 6), 16)
+      return 0.299 * r + 0.587 * g + 0.114 * b > 160 ? '#1f2937' : '#ffffff'
+    }
+
+    /**
      * @param {string} iso - ISO timestamp.
      * @returns {string} a short date/time label.
      */
@@ -1523,7 +1641,7 @@ const MAX_UPLOAD_MB = 100
         return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': `${kind} chart` },
           h('text', { x: W / 2, y: H / 2, textAnchor: 'middle', fontSize: 12, fill: '#6b7280' }, '—'))
       }
-      const categoryMode = data.xType === 'category'
+      const categoryMode = data.xType === 'category' || kind === 'stackedBar'
       let categories = []
       if (categoryMode) {
         const seen = new Set()
@@ -1552,6 +1670,21 @@ const MAX_UPLOAD_MB = 100
         }
       }
       if (allX.length === 0 || allY.length === 0) return h('div', { className: 'dc-empty' }, '—')
+      if (kind === 'stackedBar') {
+        const stacks = new Map()
+        for (const series of visible) {
+          for (const point of series.points) {
+            const key = String(point.x)
+            const value = Number(point.y)
+            if (!Number.isFinite(value)) continue
+            const entry = stacks.get(key) ?? { positive: 0, negative: 0 }
+            if (value >= 0) entry.positive += value
+            else entry.negative += value
+            stacks.set(key, entry)
+          }
+        }
+        for (const entry of stacks.values()) allY.push(entry.positive, entry.negative)
+      }
       let xMin = Math.min(...allX)
       let xMax = Math.max(...allX)
       if (categoryMode) {
@@ -1563,9 +1696,9 @@ const MAX_UPLOAD_MB = 100
       }
       let yMin = Math.min(...allY)
       let yMax = Math.max(...allY)
-      if (kind === 'bar' || kind === 'histogram') yMin = Math.min(0, yMin)
+      if (kind === 'bar' || kind === 'histogram' || kind === 'stackedBar' || kind === 'area') yMin = Math.min(0, yMin)
       const pad = (yMax - yMin) * 0.06 || 1
-      yMin = kind === 'bar' || kind === 'histogram' ? yMin : yMin - pad
+      yMin = kind === 'bar' || kind === 'histogram' || kind === 'stackedBar' || kind === 'area' ? yMin : yMin - pad
       yMax += pad
       const xScale = (value) => L + ((value - xMin) / (xMax - xMin)) * plotW
       const yScale = (value) => T + plotH - ((value - yMin) / (yMax - yMin)) * plotH
@@ -1589,13 +1722,18 @@ const MAX_UPLOAD_MB = 100
       }
       elements.push(h('line', { key: 'axis', x1: L, y1: T + plotH, x2: W - R, y2: T + plotH, stroke: '#9ca3af' }))
       const groups = visible.length
-      if (kind === 'line' || kind === 'scatter') {
+      if (kind === 'line' || kind === 'area' || kind === 'scatter') {
         visible.forEach((series) => {
           const color = seriesColor(series)
           const points = series.points
             .map(point => ({ x: xScale(xValue(point)), y: yScale(point.y), raw: point }))
             .filter(point => Number.isFinite(point.x) && Number.isFinite(point.y))
-          if (kind === 'line') {
+          if (kind === 'line' || kind === 'area') {
+            if (kind === 'area' && points.length > 1) {
+              const baseline = yScale(0)
+              const path = `M ${points[0].x} ${baseline} L ${points.map(point => `${point.x} ${point.y}`).join(' L ')} L ${points[points.length - 1].x} ${baseline} Z`
+              elements.push(h('path', { key: `area-${series.name}`, d: path, fill: color, opacity: 0.16 }))
+            }
             elements.push(h('polyline', {
               key: `line-${series.name}`,
               fill: 'none',
@@ -1613,6 +1751,36 @@ const MAX_UPLOAD_MB = 100
               key: `s-${series.name}-${pointIndex}`, cx: point.x, cy: point.y, r: 2.2, fill: color, opacity: 0.7,
             }, h('title', null, `${series.name} · ${axisLabel(point.raw.x)} → ${formatNumber(point.raw.y)}`))))
           }
+        })
+      } else if (kind === 'stackedBar') {
+        const categoryCount = Math.max(1, categories.length)
+        const slot = plotW / categoryCount
+        const width = Math.max(1, slot * 0.72)
+        const positive = new Map()
+        const negative = new Map()
+        visible.forEach((series) => {
+          const color = seriesColor(series)
+          series.points.forEach((point) => {
+            const key = String(point.x)
+            const index = categories.indexOf(key)
+            const value = Number(point.y)
+            if (index < 0 || !Number.isFinite(value)) return
+            const base = value >= 0 ? (positive.get(key) ?? 0) : (negative.get(key) ?? 0)
+            const end = base + value
+            const y = yScale(Math.max(base, end))
+            const height = Math.max(1, Math.abs(yScale(end) - yScale(base)))
+            elements.push(h('rect', {
+              key: `sb-${series.name}-${index}`,
+              x: L + index * slot + (slot - width) / 2,
+              y,
+              width,
+              height,
+              fill: color,
+              rx: 1,
+            }, h('title', null, `${series.name} · ${axisLabel(point.x)} → ${formatNumber(point.y)}`)))
+            if (value >= 0) positive.set(key, end)
+            else negative.set(key, end)
+          })
         })
       } else {
         const isHistogram = kind === 'histogram'
@@ -1788,6 +1956,727 @@ const MAX_UPLOAD_MB = 100
     }
 
     /**
+     * Pie and doughnut charts.
+     * @param {object} props - chart payload plus hidden slice names and a toggle callback.
+     * @returns {object} the svg element.
+     */
+    function PartToWholeChart({ data, hidden, onToggle }) {
+      const W = 760
+      const H = 380
+      const cx = 250
+      const cy = 200
+      const radius = 128
+      const inner = data.kind === 'doughnut' ? 72 : 0
+      const hiddenSet = new Set(Array.isArray(hidden) ? hidden : [])
+      const slices = (data.slices ?? []).filter(slice => !hiddenSet.has(slice.name))
+      if (slices.length === 0) return h('div', { className: 'dc-empty' }, '—')
+      const total = slices.reduce((sum, slice) => sum + Number(slice.value || 0), 0)
+      if (!(total > 0)) return h('div', { className: 'dc-empty' }, '—')
+      const point = (angle, r) => [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]
+      const sector = (start, end, color, name, value) => {
+        const fraction = (end - start) / (Math.PI * 2)
+        const title = `${name} · ${formatNumber(value)} (${(fraction * 100).toFixed(1)}%)`
+        if (fraction >= 0.999) {
+          if (inner > 0) {
+            return h('circle', {
+              key: `slice-${name}`, cx, cy, r: (radius + inner) / 2, fill: 'none', stroke: color,
+              strokeWidth: radius - inner, transform: `rotate(-90 ${cx} ${cy})`,
+            }, h('title', null, title))
+          }
+          return h('circle', { key: `slice-${name}`, cx, cy, r: radius, fill: color }, h('title', null, title))
+        }
+        const [x1, y1] = point(start, radius)
+        const [x2, y2] = point(end, radius)
+        const large = end - start > Math.PI ? 1 : 0
+        let d = `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} Z`
+        if (inner > 0) {
+          const [ix2, iy2] = point(end, inner)
+          const [ix1, iy1] = point(start, inner)
+          d = `M ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} L ${ix2} ${iy2} A ${inner} ${inner} 0 ${large} 0 ${ix1} ${iy1} Z`
+        }
+        return h('path', { key: `slice-${name}`, d, fill: color, stroke: 'rgba(128,128,128,.28)', strokeWidth: 1 }, h('title', null, title))
+      }
+      const elements = []
+      let angle = -Math.PI / 2
+      slices.forEach((slice, index) => {
+        const end = angle + (Number(slice.value) / total) * Math.PI * 2
+        elements.push(sector(angle, end, PALETTE[index % PALETTE.length], slice.name, slice.value))
+        angle = end
+      })
+      if (inner > 0) {
+        elements.push(h('text', { key: 'total-label', x: cx, y: cy - 6, textAnchor: 'middle', fontSize: 11, fill: '#6b7280' }, data.yLabel))
+        elements.push(h('text', { key: 'total-value', x: cx, y: cy + 16, textAnchor: 'middle', fontSize: 16, fontWeight: 600, fill: '#374151' }, formatNumber(total)))
+      }
+      const shown = slices.slice(0, 10)
+      shown.forEach((slice, index) => {
+        const y = 54 + index * 25
+        const value = Number(slice.value)
+        elements.push(h('g', {
+          key: `legend-${slice.name}`,
+          style: { cursor: typeof onToggle === 'function' ? 'pointer' : 'default' },
+          onClick: typeof onToggle === 'function' ? () => onToggle(slice.name) : undefined,
+        },
+        h('circle', { cx: 500, cy: y - 3, r: 5, fill: PALETTE[index % PALETTE.length] }),
+        h('text', { x: 512, y, fontSize: 11, fill: '#374151' },
+          `${String(slice.name).length > 16 ? `${String(slice.name).slice(0, 15)}…` : String(slice.name)}`),
+        h('text', { x: 748, y, textAnchor: 'end', fontSize: 10, fill: '#6b7280' },
+          `${formatNumber(value)} · ${((value / total) * 100).toFixed(1)}%`)))
+      })
+      if (slices.length > shown.length) {
+        elements.push(h('text', { key: 'more', x: 500, y: 54 + shown.length * 25, fontSize: 10, fill: '#6b7280' }, `+${slices.length - shown.length}`))
+      }
+      elements.push(h('text', { key: 'title', x: 20, y: 16, fontSize: 11, fontWeight: 600, fill: '#374151' },
+        `${data.yLabel} · ${data.xLabel}`))
+      return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': `${data.kind} chart` }, ...elements)
+    }
+
+    /**
+     * Radar chart for one or more grouped series over shared categories.
+     * @param {object} props - chart payload plus hidden series names and a toggle callback.
+     * @returns {object} the svg element.
+     */
+    function RadarChart({ data, hidden, onToggle }) {
+      const W = 760
+      const H = 400
+      const cx = 380
+      const cy = 214
+      const radius = 126
+      const hiddenSet = new Set(Array.isArray(hidden) ? hidden : [])
+      const visible = (data.series ?? []).filter(series => !hiddenSet.has(series.name))
+      const categories = []
+      const seen = new Set()
+      for (const series of visible) {
+        for (const point of series.points) {
+          const key = String(point.x)
+          if (!seen.has(key)) { seen.add(key); categories.push(key) }
+        }
+      }
+      if (visible.length === 0 || categories.length < 2) return h('div', { className: 'dc-empty' }, '—')
+      const maxValue = Math.max(0, ...visible.flatMap(series => series.points.map(point => Number(point.y)).filter(Number.isFinite)))
+      if (!(maxValue > 0)) return h('div', { className: 'dc-empty' }, '—')
+      const angleOf = (index) => -Math.PI / 2 + (index / categories.length) * Math.PI * 2
+      const pointAt = (index, value) => {
+        const angle = angleOf(index)
+        const r = (Math.max(0, Number(value) || 0) / maxValue) * radius
+        return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]
+      }
+      const polygon = (values) => values.map((value, index) => pointAt(index, value)).map(pair => pair.join(',')).join(' ')
+      const elements = []
+      for (let ring = 1; ring <= 4; ring += 1) {
+        const r = (radius * ring) / 4
+        elements.push(h('polygon', {
+          key: `ring-${ring}`,
+          points: categories.map((_, index) => {
+            const angle = angleOf(index)
+            return `${cx + Math.cos(angle) * r},${cy + Math.sin(angle) * r}`
+          }).join(' '),
+          fill: 'none',
+          stroke: '#e5e7eb',
+          strokeDasharray: ring < 4 ? '3 3' : undefined,
+        }))
+      }
+      categories.forEach((category, index) => {
+        const angle = angleOf(index)
+        const [x, y] = [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius]
+        elements.push(h('line', { key: `axis-${index}`, x1: cx, y1: cy, x2: x, y2: y, stroke: '#9ca3af' }))
+        const lx = cx + Math.cos(angle) * (radius + 18)
+        const ly = cy + Math.sin(angle) * (radius + 18)
+        elements.push(h('text', {
+          key: `label-${index}`, x: lx, y: ly + 3,
+          textAnchor: Math.abs(lx - cx) < 8 ? 'middle' : lx > cx ? 'start' : 'end',
+          fontSize: 10, fill: '#6b7280',
+        }, String(category).length > 12 ? `${String(category).slice(0, 11)}…` : String(category)))
+      })
+      visible.forEach((series, seriesIndex) => {
+        const values = categories.map(category => {
+          const match = series.points.find(point => String(point.x) === category)
+          return match ? Number(match.y) : 0
+        })
+        const color = PALETTE[seriesIndex % PALETTE.length]
+        elements.push(h('polygon', { key: `area-${series.name}`, points: polygon(values), fill: color, opacity: 0.14 }))
+        elements.push(h('polygon', { key: `line-${series.name}`, points: polygon(values), fill: 'none', stroke: color, strokeWidth: 1.8 }))
+        values.forEach((value, index) => {
+          const [x, y] = pointAt(index, value)
+          elements.push(h('circle', { key: `p-${series.name}-${index}`, cx: x, cy: y, r: 2.4, fill: color },
+            h('title', null, `${series.name} · ${categories[index]} → ${formatNumber(value)}`)))
+        })
+      })
+      const shown = visible.slice(0, 8)
+      shown.forEach((series, index) => {
+        elements.push(h('g', {
+          key: `legend-${series.name}`,
+          style: { cursor: typeof onToggle === 'function' ? 'pointer' : 'default' },
+          onClick: typeof onToggle === 'function' ? () => onToggle(series.name) : undefined,
+        },
+        h('circle', { cx: 20 + index * 108, cy: 36, r: 4, fill: PALETTE[index % PALETTE.length] }),
+        h('text', { x: 30 + index * 108, y: 40, fontSize: 10, fill: '#6b7280' },
+          String(series.name).length > 12 ? `${String(series.name).slice(0, 11)}…` : String(series.name))))
+      })
+      elements.push(h('text', { key: 'title', x: 20, y: 16, fontSize: 11, fontWeight: 600, fill: '#374151' },
+        `${data.yLabel} · ${data.xLabel}`))
+      return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'radar chart' }, ...elements)
+    }
+
+    /**
+     * Waterfall chart with running totals and a final Total bar.
+     * @param {object} props - chart payload with points and total.
+     * @returns {object} the svg element.
+     */
+    function WaterfallChart({ data }) {
+      const W = 760
+      const H = 380
+      const L = 58
+      const R = 18
+      const T = 50
+      const B = 48
+      const plotW = W - L - R
+      const plotH = H - T - B
+      const points = data.points ?? []
+      if (points.length === 0) return h('div', { className: 'dc-empty' }, '—')
+      const bars = points.concat([{ name: 'Total', value: data.total, start: 0, end: data.total, total: true }])
+      const values = bars.flatMap(bar => [Number(bar.start), Number(bar.end), bar.total ? 0 : 0]).filter(Number.isFinite)
+      let yMin = Math.min(0, ...values)
+      let yMax = Math.max(0, ...values)
+      const pad = (yMax - yMin) * 0.08 || 1
+      yMin -= pad
+      yMax += pad
+      const yScale = (value) => T + plotH - ((value - yMin) / (yMax - yMin)) * plotH
+      const slot = plotW / bars.length
+      const width = Math.max(2, slot * 0.62)
+      const elements = []
+      for (const tick of niceTicks(yMin, yMax, 5).filter(value => value >= yMin && value <= yMax)) {
+        const y = yScale(tick)
+        elements.push(h('line', { key: `g-${tick}`, x1: L, y1: y, x2: W - R, y2: y, stroke: '#e5e7eb', strokeDasharray: '3 3' }))
+        elements.push(h('text', { key: `t-${tick}`, x: L - 8, y: y + 3, textAnchor: 'end', fontSize: 10, fill: '#6b7280' }, formatNumber(tick)))
+      }
+      bars.forEach((bar, index) => {
+        const center = L + slot * (index + 0.5)
+        if (index > 0) {
+          const previous = bars[index - 1]
+          elements.push(h('line', {
+            key: `connect-${index}`,
+            x1: L + slot * (index - 0.5) + width / 2,
+            y1: yScale(previous.end),
+            x2: center - width / 2,
+            y2: yScale(previous.end),
+            stroke: '#9ca3af',
+            strokeDasharray: '2 2',
+          }))
+        }
+        const y = yScale(Math.max(bar.start, bar.end))
+        const height = Math.max(1, Math.abs(yScale(bar.end) - yScale(bar.start)))
+        const positive = Number(bar.value) >= 0
+        const color = bar.total ? '#6b7280' : positive ? PALETTE[0] : PALETTE[6]
+        elements.push(h('rect', {
+          key: `bar-${index}`, x: center - width / 2, y, width, height, rx: 1, fill: color,
+        }, h('title', null, `${bar.name} · ${formatNumber(bar.value)}`)))
+        elements.push(h('text', {
+          key: `label-${index}`, x: center, y: T + plotH + 18, textAnchor: 'middle', fontSize: 9,
+          fill: '#6b7280',
+        }, String(bar.name).length > 9 ? `${String(bar.name).slice(0, 8)}…` : String(bar.name)))
+      })
+      elements.push(h('line', { key: 'axis', x1: L, y1: T + plotH, x2: W - R, y2: T + plotH, stroke: '#9ca3af' }))
+      elements.push(h('text', { key: 'title', x: L, y: 16, fontSize: 11, fontWeight: 600, fill: '#374151' },
+        `${data.yLabel} · ${data.xLabel}`))
+      return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'waterfall chart' }, ...elements)
+    }
+
+    /**
+     * Pareto chart: descending bars and a cumulative percentage line.
+     * @param {object} props - chart payload with points.
+     * @returns {object} the svg element.
+     */
+    function ParetoChart({ data }) {
+      const W = 760
+      const H = 380
+      const L = 58
+      const R = 58
+      const T = 50
+      const B = 48
+      const plotW = W - L - R
+      const plotH = H - T - B
+      const points = data.points ?? []
+      if (points.length === 0) return h('div', { className: 'dc-empty' }, '—')
+      const maxValue = Math.max(...points.map(point => Number(point.value) || 0), 1)
+      const slot = plotW / points.length
+      const width = Math.max(2, slot * 0.66)
+      const yScale = (value) => T + plotH - (Math.max(0, value) / maxValue) * plotH
+      const yPercent = (value) => T + plotH - (Math.max(0, Math.min(100, value)) / 100) * plotH
+      const elements = []
+      for (const tick of niceTicks(0, maxValue, 5).filter(value => value >= 0 && value <= maxValue)) {
+        const y = yScale(tick)
+        elements.push(h('line', { key: `g-${tick}`, x1: L, y1: y, x2: W - R, y2: y, stroke: '#e5e7eb', strokeDasharray: '3 3' }))
+        elements.push(h('text', { key: `l-${tick}`, x: L - 8, y: y + 3, textAnchor: 'end', fontSize: 10, fill: '#6b7280' }, formatNumber(tick)))
+      }
+      for (let percent = 0; percent <= 100; percent += 25) {
+        const y = yPercent(percent)
+        elements.push(h('text', { key: `r-${percent}`, x: W - R + 8, y: y + 3, fontSize: 10, fill: '#6b7280' }, `${percent}%`))
+      }
+      points.forEach((point, index) => {
+        const center = L + slot * (index + 0.5)
+        const y = yScale(point.value)
+        elements.push(h('rect', {
+          key: `bar-${index}`, x: center - width / 2, y, width, height: Math.max(1, T + plotH - y), rx: 1, fill: PALETTE[0],
+        }, h('title', null, `${point.name} · ${formatNumber(point.value)}`)))
+        elements.push(h('text', {
+          key: `label-${index}`, x: center, y: T + plotH + 18, textAnchor: 'middle', fontSize: 9,
+          fill: '#6b7280',
+        }, String(point.name).length > 9 ? `${String(point.name).slice(0, 8)}…` : String(point.name)))
+      })
+      const linePoints = points.map((point, index) => `${L + slot * (index + 0.5)},${yPercent(point.cumulative)}`).join(' ')
+      elements.push(h('polyline', { key: 'cumulative', points: linePoints, fill: 'none', stroke: PALETTE[3], strokeWidth: 1.8 }))
+      points.forEach((point, index) => {
+        elements.push(h('circle', {
+          key: `dot-${index}`, cx: L + slot * (index + 0.5), cy: yPercent(point.cumulative), r: 2.5, fill: PALETTE[3],
+        }, h('title', null, `${point.name} · cumulative ${point.cumulative.toFixed(1)}%`)))
+      })
+      elements.push(h('line', { key: 'axis', x1: L, y1: T + plotH, x2: W - R, y2: T + plotH, stroke: '#9ca3af' }))
+      elements.push(h('text', { key: 'title', x: L, y: 16, fontSize: 11, fontWeight: 600, fill: '#374151' },
+        `${data.yLabel} · ${data.xLabel}`))
+      return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'pareto chart' }, ...elements)
+    }
+
+    /**
+     * Bubble chart: x/y plus a third numeric value for the radius.
+     * @param {object} props - chart payload plus hidden series names and a toggle callback.
+     * @returns {object} the svg element.
+     */
+    function BubbleChart({ data, hidden, onToggle }) {
+      const W = 760
+      const H = 380
+      const L = 58
+      const R = 18
+      const T = 50
+      const B = 44
+      const plotW = W - L - R
+      const plotH = H - T - B
+      const hiddenSet = new Set(Array.isArray(hidden) ? hidden : [])
+      const visible = (data.series ?? []).filter(series => !hiddenSet.has(series.name))
+      const allX = []
+      const allY = []
+      for (const series of visible) {
+        for (const point of series.points) {
+          const x = data.xType === 'time' ? Date.parse(String(point.x)) : Number(point.x)
+          if (Number.isFinite(x)) allX.push(x)
+          if (Number.isFinite(point.y)) allY.push(point.y)
+        }
+      }
+      if (allX.length === 0 || allY.length === 0) return h('div', { className: 'dc-empty' }, '—')
+      let xMin = Math.min(...allX)
+      let xMax = Math.max(...allX)
+      if (xMin === xMax) { xMin -= 1; xMax += 1 }
+      let yMin = Math.min(...allY)
+      let yMax = Math.max(...allY)
+      const pad = (yMax - yMin) * 0.08 || 1
+      yMin -= pad
+      yMax += pad
+      const xScale = (value) => L + ((value - xMin) / (xMax - xMin)) * plotW
+      const yScale = (value) => T + plotH - ((value - yMin) / (yMax - yMin)) * plotH
+      const elements = []
+      for (const tick of niceTicks(yMin, yMax, 5).filter(value => value >= yMin && value <= yMax)) {
+        const y = yScale(tick)
+        elements.push(h('line', { key: `g-${tick}`, x1: L, y1: y, x2: W - R, y2: y, stroke: '#e5e7eb', strokeDasharray: '3 3' }))
+        elements.push(h('text', { key: `l-${tick}`, x: L - 8, y: y + 3, textAnchor: 'end', fontSize: 10, fill: '#6b7280' }, formatNumber(tick)))
+      }
+      for (const tick of niceTicks(xMin, xMax, 6).filter(value => value >= xMin && value <= xMax)) {
+        elements.push(h('text', {
+          key: `x-${tick}`, x: xScale(tick), y: T + plotH + 16, textAnchor: 'middle', fontSize: 10,
+          fill: '#6b7280',
+        }, data.xType === 'time' ? formatTimeLabel(new Date(tick).toISOString()) : formatNumber(tick)))
+      }
+      visible.forEach((series, seriesIndex) => {
+        const color = PALETTE[seriesIndex % PALETTE.length]
+        series.points.forEach((point, pointIndex) => {
+          const x = data.xType === 'time' ? Date.parse(String(point.x)) : Number(point.x)
+          if (!Number.isFinite(x) || !Number.isFinite(point.y)) return
+          elements.push(h('circle', {
+            key: `b-${series.name}-${pointIndex}`,
+            cx: xScale(x), cy: yScale(point.y), r: Math.max(3, Math.min(14, Number(point.r) || 5)),
+            fill: color, opacity: 0.42, stroke: color, strokeWidth: 1.2,
+          }, h('title', null, `${series.name} · ${axisLabel(point.x)} → ${formatNumber(point.y)} · ${formatNumber(point.size)}`)))
+        })
+      })
+      const shown = visible.slice(0, 8)
+      shown.forEach((series, index) => {
+        elements.push(h('g', {
+          key: `legend-${series.name}`,
+          style: { cursor: typeof onToggle === 'function' ? 'pointer' : 'default' },
+          onClick: typeof onToggle === 'function' ? () => onToggle(series.name) : undefined,
+        },
+        h('circle', { cx: L + index * 108, cy: 36, r: 5, fill: PALETTE[index % PALETTE.length] }),
+        h('text', { x: L + 10 + index * 108, y: 40, fontSize: 10, fill: '#6b7280' },
+          String(series.name).length > 12 ? `${String(series.name).slice(0, 11)}…` : String(series.name))))
+      })
+      elements.push(h('line', { key: 'axis', x1: L, y1: T + plotH, x2: W - R, y2: T + plotH, stroke: '#9ca3af' }))
+      elements.push(h('text', { key: 'title', x: L, y: 16, fontSize: 11, fontWeight: 600, fill: '#374151' },
+        `${data.yLabel} · ${data.xLabel} · size ${data.sizeLabel ?? ''}`))
+      return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'bubble chart' }, ...elements)
+    }
+
+    /**
+     * Combo chart: a column series on the left axis and a line series on the right.
+     * @param {object} props - chart payload with bar/line series.
+     * @returns {object} the svg element.
+     */
+    function ComboChart({ data }) {
+      const W = 760
+      const H = 380
+      const L = 58
+      const R = 58
+      const T = 50
+      const B = 44
+      const plotW = W - L - R
+      const plotH = H - T - B
+      const series = data.series ?? []
+      const bars = series.find(item => item.type === 'bar') ?? series[0]
+      const line = series.find(item => item.type === 'line') ?? series[1]
+      if (!bars || !line) return h('div', { className: 'dc-empty' }, '—')
+      const categoryMode = data.xType === 'category'
+      const categories = []
+      const seen = new Set()
+      for (const item of [bars, line]) {
+        for (const point of item.points) {
+          const key = String(point.x)
+          if (!seen.has(key)) { seen.add(key); categories.push(key) }
+        }
+      }
+      const xValue = (point) => {
+        if (categoryMode) return categories.indexOf(String(point.x))
+        return data.xType === 'time' ? Date.parse(String(point.x)) : Number(point.x)
+      }
+      const barValues = bars.points.map(point => Number(point.y)).filter(Number.isFinite)
+      const lineValues = line.points.map(point => Number(point.y)).filter(Number.isFinite)
+      if (barValues.length === 0 || lineValues.length === 0) return h('div', { className: 'dc-empty' }, '—')
+      const allX = [...bars.points, ...line.points].map(point => xValue(point)).filter(Number.isFinite)
+      let xMin = Math.min(...allX)
+      let xMax = Math.max(...allX)
+      if (categoryMode) { xMin = -0.5; xMax = Math.max(0.5, categories.length - 0.5) }
+      else if (xMin === xMax) { xMin -= 1; xMax += 1 }
+      const barMin = Math.min(0, ...barValues)
+      const barMax = Math.max(0, ...barValues)
+      const lineMin = Math.min(0, ...lineValues)
+      const lineMax = Math.max(0, ...lineValues)
+      const barPad = (barMax - barMin) * 0.06 || 1
+      const linePad = (lineMax - lineMin) * 0.08 || 1
+      const barLo = barMin - (barMin < 0 ? barPad : 0)
+      const barHi = barMax + barPad
+      const lineLo = lineMin - (lineMin < 0 ? linePad : 0)
+      const lineHi = lineMax + linePad
+      const xScale = (value) => L + ((value - xMin) / (xMax - xMin)) * plotW
+      const barScale = (value) => T + plotH - ((value - barLo) / (barHi - barLo)) * plotH
+      const lineScale = (value) => T + plotH - ((value - lineLo) / (lineHi - lineLo)) * plotH
+      const elements = []
+      for (const tick of niceTicks(barLo, barHi, 5).filter(value => value >= barLo && value <= barHi)) {
+        const y = barScale(tick)
+        elements.push(h('line', { key: `g-${tick}`, x1: L, y1: y, x2: W - R, y2: y, stroke: '#e5e7eb', strokeDasharray: '3 3' }))
+        elements.push(h('text', { key: `l-${tick}`, x: L - 8, y: y + 3, textAnchor: 'end', fontSize: 10, fill: '#6b7280' }, formatNumber(tick)))
+      }
+      for (const tick of niceTicks(lineLo, lineHi, 5).filter(value => value >= lineLo && value <= lineHi)) {
+        elements.push(h('text', { key: `r-${tick}`, x: W - R + 8, y: lineScale(tick) + 3, fontSize: 10, fill: '#6b7280' }, formatNumber(tick)))
+      }
+      const xTicks = categoryMode
+        ? categories.map((label, index) => ({ value: index, label }))
+        : niceTicks(xMin, xMax, 6).filter(value => value >= xMin && value <= xMax).map(value => ({
+          value, label: data.xType === 'time' ? formatTimeLabel(new Date(value).toISOString()) : formatNumber(value),
+        }))
+      xTicks.forEach(tick => {
+        elements.push(h('text', {
+          key: `x-${tick.value}`, x: xScale(tick.value), y: T + plotH + 16, textAnchor: 'middle', fontSize: 10,
+          fill: '#6b7280',
+        }, String(tick.label).length > 12 ? `${String(tick.label).slice(0, 11)}…` : String(tick.label)))
+      })
+      const slot = categoryMode ? plotW / Math.max(1, categories.length) : 0
+      bars.points.forEach((point, index) => {
+        const x = categoryMode ? L + slot * (xValue(point) + 0.5) : xScale(xValue(point))
+        const width = categoryMode ? Math.max(2, slot * 0.55) : Math.max(4, plotW / Math.max(1, bars.points.length) * 0.55)
+        const y = barScale(Math.max(0, point.y))
+        const height = Math.abs(barScale(0) - barScale(Math.max(0, point.y)))
+        if (!Number.isFinite(x) || height <= 0) return
+        elements.push(h('rect', {
+          key: `bar-${index}`, x: x - width / 2, y, width, height, rx: 1, fill: PALETTE[0],
+        }, h('title', null, `${bars.name} · ${axisLabel(point.x)} → ${formatNumber(point.y)}`)))
+      })
+      const linePoints = line.points
+        .map(point => ({ x: categoryMode ? L + slot * (xValue(point) + 0.5) : xScale(xValue(point)), y: lineScale(point.y), raw: point }))
+        .filter(point => Number.isFinite(point.x) && Number.isFinite(point.y))
+      elements.push(h('polyline', {
+        key: 'line', fill: 'none', stroke: PALETTE[3], strokeWidth: 1.8,
+        points: linePoints.map(point => `${point.x},${point.y}`).join(' '),
+      }))
+      linePoints.forEach((point, index) => elements.push(h('circle', {
+        key: `dot-${index}`, cx: point.x, cy: point.y, r: 2.6, fill: PALETTE[3],
+      }, h('title', null, `${line.name} · ${axisLabel(point.raw.x)} → ${formatNumber(point.raw.y)}`))))
+      elements.push(h('line', { key: 'axis', x1: L, y1: T + plotH, x2: W - R, y2: T + plotH, stroke: '#9ca3af' }))
+      elements.push(h('text', { key: 'legend-bar', x: L, y: 34, fontSize: 10, fill: '#4b5563' }, `■ ${bars.name}`))
+      elements.push(h('text', { key: 'legend-line', x: L + 130, y: 34, fontSize: 10, fill: '#4b5563' }, `— ${line.name}`))
+      elements.push(h('text', { key: 'title', x: L, y: 16, fontSize: 11, fontWeight: 600, fill: '#374151' },
+        `${bars.name} / ${line.name} · ${data.xLabel}`))
+      return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'combo chart' }, ...elements)
+    }
+
+    /**
+     * Lay out weighted rectangles with a binary slice-and-dice partition.
+     * @param {Array<{value: number}>} items - already sorted, positive weights.
+     * @param {number} x - left.
+     * @param {number} y - top.
+     * @param {number} w - width.
+     * @param {number} h - height.
+     * @param {boolean} horizontal - split width first.
+     * @returns {Array<object>} items with x/y/w/h.
+     */
+    function layoutTreemap(items, x, y, w, h, horizontal = true) {
+      if (items.length === 0) return []
+      if (items.length === 1) return [{ ...items[0], x, y, w, h }]
+      const total = items.reduce((sum, item) => sum + Math.max(0, Number(item.value) || 0), 0) || 1
+      let split = 1
+      let acc = 0
+      for (let index = 0; index < items.length; index += 1) {
+        acc += Math.max(0, Number(items[index].value) || 0)
+        if (acc >= total / 2) { split = Math.max(1, Math.min(items.length - 1, index + 1)); break }
+      }
+      const first = items.slice(0, split)
+      const second = items.slice(split)
+      const firstWeight = first.reduce((sum, item) => sum + Math.max(0, Number(item.value) || 0), 0)
+      const ratio = Math.max(0.05, Math.min(0.95, firstWeight / total))
+      if (horizontal) {
+        return [
+          ...layoutTreemap(first, x, y, w * ratio, h, false),
+          ...layoutTreemap(second, x + w * ratio, y, w * (1 - ratio), h, false),
+        ]
+      }
+      return [
+        ...layoutTreemap(first, x, y, w, h * ratio, true),
+        ...layoutTreemap(second, x, y + h * ratio, w, h * (1 - ratio), true),
+      ]
+    }
+
+    /**
+     * Two-level treemap.
+     * @param {object} props - chart payload with groups and leaves.
+     * @returns {object} the svg element.
+     */
+    function TreemapChart({ data }) {
+      const W = 760
+      const H = 400
+      const L = 20
+      const R = 20
+      const T = 48
+      const B = 16
+      const groups = (data.groups ?? []).filter(group => group.value > 0)
+      if (groups.length === 0) return h('div', { className: 'dc-empty' }, '—')
+      const total = groups.reduce((sum, group) => sum + group.value, 0)
+      const tiles = layoutTreemap(groups, L, T, W - L - R, H - T - B, true)
+      const elements = []
+      tiles.forEach((tile, groupIndex) => {
+        const color = PALETTE[groupIndex % PALETTE.length]
+        elements.push(h('rect', {
+          key: `group-${groupIndex}`, x: tile.x + 1, y: tile.y + 1, width: Math.max(1, tile.w - 2), height: Math.max(1, tile.h - 2),
+          fill: color, opacity: 0.14, stroke: color, strokeWidth: 1.2, rx: 2,
+        }))
+        if (tile.h > 20 && tile.w > 50) {
+          elements.push(h('text', {
+            key: `glabel-${groupIndex}`, x: tile.x + 5, y: tile.y + 14, fontSize: 9, fill: '#374151', fontWeight: 600,
+          }, String(tile.name).length > Math.floor(tile.w / 6) ? `${String(tile.name).slice(0, Math.max(3, Math.floor(tile.w / 6) - 1))}…` : String(tile.name)))
+        }
+        const innerY = tile.y + (tile.h > 20 ? 18 : 3)
+        const innerH = Math.max(1, tile.h - (innerY - tile.y) - 3)
+        const leaves = layoutTreemap(tile.leaves ?? [], tile.x + 3, innerY, Math.max(1, tile.w - 6), innerH, true)
+        const labelColor = textOnColor(color)
+        leaves.forEach((leaf, leafIndex) => {
+          const percent = total > 0 ? (leaf.value / total) * 100 : 0
+          elements.push(h('rect', {
+            key: `leaf-${groupIndex}-${leafIndex}`, x: leaf.x + 1, y: leaf.y + 1,
+            width: Math.max(1, leaf.w - 2), height: Math.max(1, leaf.h - 2),
+            fill: color, opacity: 0.55 + (leafIndex % 3) * 0.12, rx: 1,
+          }, h('title', null, `${leaf.name} · ${formatNumber(leaf.value)} (${percent.toFixed(1)}%)`)))
+          if (leaf.w > 66 && leaf.h > 22) {
+            elements.push(h('text', {
+              key: `llabel-${groupIndex}-${leafIndex}`, x: leaf.x + 5, y: leaf.y + 14, fontSize: 9, fill: labelColor, fontWeight: 600,
+            }, String(leaf.name).length > Math.floor(leaf.w / 7) ? `${String(leaf.name).slice(0, Math.max(3, Math.floor(leaf.w / 7) - 1))}…` : String(leaf.name)))
+            elements.push(h('text', {
+              key: `lvalue-${groupIndex}-${leafIndex}`, x: leaf.x + 5, y: leaf.y + 26, fontSize: 8, fill: labelColor,
+            }, formatNumber(leaf.value)))
+          }
+        })
+      })
+      elements.push(h('text', { key: 'title', x: L, y: 16, fontSize: 11, fontWeight: 600, fill: '#374151' }, `${data.yLabel} · ${data.xLabel}`))
+      return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'treemap chart' }, ...elements)
+    }
+
+    /**
+     * Ordered funnel chart.
+     * @param {object} props - chart payload with points and total.
+     * @returns {object} the svg element.
+     */
+    function FunnelChart({ data }) {
+      const W = 760
+      const H = 400
+      const top = 52
+      const cx = 380
+      const maxWidth = 540
+      const points = data.points ?? []
+      if (points.length === 0) return h('div', { className: 'dc-empty' }, '—')
+      const maxValue = Math.max(...points.map(point => Number(point.value) || 0), 1)
+      const stageH = (H - top - 24) / points.length
+      const elements = []
+      points.forEach((point, index) => {
+        const value = Number(point.value) || 0
+        const nextValue = index + 1 < points.length ? Number(points[index + 1].value) || 0 : value * 0.88
+        const w1 = Math.max(24, (value / maxValue) * maxWidth)
+        const w2 = Math.max(12, (nextValue / maxValue) * maxWidth)
+        const y1 = top + stageH * index
+        const y2 = y1 + stageH - 3
+        elements.push(h('path', {
+          key: `funnel-${index}`,
+          d: `M ${cx - w1 / 2} ${y1} L ${cx + w1 / 2} ${y1} L ${cx + w2 / 2} ${y2} L ${cx - w2 / 2} ${y2} Z`,
+          fill: PALETTE[index % PALETTE.length], opacity: 0.86,
+        }, h('title', null, `${point.name} · ${formatNumber(value)} (${(value / (data.total || maxValue) * 100).toFixed(1)}%)`)))
+        elements.push(h('text', {
+          key: `fname-${index}`, x: 20, y: y1 + stageH / 2 + 3, fontSize: 10, fill: '#374151',
+        }, String(point.name).length > 18 ? `${String(point.name).slice(0, 17)}…` : String(point.name)))
+        elements.push(h('text', {
+          key: `fvalue-${index}`, x: W - 20, y: y1 + stageH / 2 + 3, textAnchor: 'end', fontSize: 10, fill: '#6b7280',
+        }, `${formatNumber(value)} · ${(value / (data.total || maxValue) * 100).toFixed(1)}%`))
+      })
+      elements.push(h('text', { key: 'title', x: 20, y: 16, fontSize: 11, fontWeight: 600, fill: '#374151' }, `${data.yLabel} · ${data.xLabel}`))
+      return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'funnel chart' }, ...elements)
+    }
+
+    /**
+     * Two-ring sunburst of optional groups and their categories.
+     * @param {object} props - chart payload with groups and leaves.
+     * @returns {object} the svg element.
+     */
+    function SunburstChart({ data }) {
+      const W = 760
+      const H = 430
+      const cx = 380
+      const cy = 225
+      const inner = 52
+      const groupOuter = 118
+      const leafOuter = 176
+      const groups = (data.groups ?? []).filter(group => group.value > 0)
+      if (groups.length === 0) return h('div', { className: 'dc-empty' }, '—')
+      const total = groups.reduce((sum, group) => sum + group.value, 0)
+      if (!(total > 0)) return h('div', { className: 'dc-empty' }, '—')
+      const point = (r, angle) => [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]
+      const arcPath = (r0, r1, start, end, color, name, value, outline = null) => {
+        const title = `${name} · ${formatNumber(value)} (${(value / total * 100).toFixed(1)}%)`
+        if (end - start >= Math.PI * 2 - 0.001) {
+          return h('circle', {
+            key: `full-${name}`, cx, cy, r: (r0 + r1) / 2, fill: 'none', stroke: color,
+            strokeWidth: r1 - r0,
+          }, h('title', null, title))
+        }
+        const [x1, y1] = point(r1, start)
+        const [x2, y2] = point(r1, end)
+        const [x3, y3] = point(r0, end)
+        const [x4, y4] = point(r0, start)
+        const large = end - start > Math.PI ? 1 : 0
+        const d = `M ${x1} ${y1} A ${r1} ${r1} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${r0} ${r0} 0 ${large} 0 ${x4} ${y4} Z`
+        return h('path', { key: `arc-${name}`, d, fill: color, stroke: outline ?? 'none', strokeWidth: outline ? 0.7 : 0 }, h('title', null, title))
+      }
+      const elements = []
+      let groupAngle = -Math.PI / 2
+      groups.forEach((group, groupIndex) => {
+        const groupSpan = (group.value / total) * Math.PI * 2
+        const groupEnd = groupAngle + groupSpan
+        const color = PALETTE[groupIndex % PALETTE.length]
+        elements.push(arcPath(inner, groupOuter, groupAngle, groupEnd, color, group.name, group.value))
+        if (groupSpan > 0.18 && group.name !== 'All') {
+          const [x, y] = point((inner + groupOuter) / 2, groupAngle + groupSpan / 2)
+          elements.push(h('text', {
+            key: `gl-${groupIndex}`, x, y: y + 3, textAnchor: 'middle', fontSize: 9,
+            fill: textOnColor(color), fontWeight: 600,
+          }, String(group.name).slice(0, 14)))
+        }
+        let leafAngle = groupAngle
+        const leaves = (group.leaves ?? []).filter(leaf => leaf.value > 0)
+        leaves.forEach((leaf, leafIndex) => {
+          const span = (leaf.value / group.value) * groupSpan
+          const end = leafAngle + span
+          elements.push(arcPath(groupOuter + 2, leafOuter, leafAngle, end, color, `${group.name} / ${leaf.name}`, leaf.value, '#ffffff'))
+          if (span > 0.16) {
+            const [x, y] = point((groupOuter + leafOuter) / 2, leafAngle + span / 2)
+            const text = String(leaf.name)
+            const label = text.length > 10 ? `${text.slice(0, 9)}…` : text
+            elements.push(h('text', { key: `ll-${groupIndex}-${leafIndex}`, x, y: y + 3, textAnchor: 'middle', fontSize: 8, fill: textOnColor(color) }, label))
+          }
+          leafAngle = end
+        })
+        groupAngle = groupEnd
+      })
+      elements.push(h('circle', { key: 'hub', cx, cy, r: inner - 2, fill: '#f3f4f6' }))
+      elements.push(h('text', { key: 'hub-value', x: cx, y: cy + 2, textAnchor: 'middle', fontSize: 14, fontWeight: 600, fill: '#374151' }, formatNumber(total)))
+      elements.push(h('text', { key: 'hub-label', x: cx, y: cy + 18, textAnchor: 'middle', fontSize: 9, fill: '#6b7280' }, data.yLabel))
+      elements.push(h('text', { key: 'title', x: 20, y: 16, fontSize: 11, fontWeight: 600, fill: '#374151' }, `${data.yLabel} · ${data.xLabel}`))
+      return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'sunburst chart' }, ...elements)
+    }
+
+    /**
+     * Candlestick (OHLC) chart.
+     * @param {object} props - chart payload with open/high/low/close points.
+     * @returns {object} the svg element.
+     */
+    function StockChart({ data }) {
+      const W = 760
+      const H = 400
+      const L = 58
+      const R = 18
+      const T = 50
+      const B = 46
+      const plotW = W - L - R
+      const plotH = H - T - B
+      const points = data.points ?? []
+      if (points.length === 0) return h('div', { className: 'dc-empty' }, '—')
+      const lows = points.map(point => Number(point.low)).filter(Number.isFinite)
+      const highs = points.map(point => Number(point.high)).filter(Number.isFinite)
+      let yMin = Math.min(...lows)
+      let yMax = Math.max(...highs)
+      const pad = (yMax - yMin) * 0.08 || 1
+      yMin -= pad
+      yMax += pad
+      const yScale = (value) => T + plotH - ((value - yMin) / (yMax - yMin)) * plotH
+      const slot = plotW / points.length
+      const width = Math.max(2, Math.min(18, slot * 0.55))
+      const elements = []
+      for (const tick of niceTicks(yMin, yMax, 5).filter(value => value >= yMin && value <= yMax)) {
+        const y = yScale(tick)
+        elements.push(h('line', { key: `g-${tick}`, x1: L, y1: y, x2: W - R, y2: y, stroke: '#e5e7eb', strokeDasharray: '3 3' }))
+        elements.push(h('text', { key: `l-${tick}`, x: L - 8, y: y + 3, textAnchor: 'end', fontSize: 10, fill: '#6b7280' }, formatNumber(tick)))
+      }
+      const labelEvery = Math.max(1, Math.ceil(points.length / 10))
+      points.forEach((point, index) => {
+        const center = L + slot * (index + 0.5)
+        const open = Number(point.open)
+        const close = Number(point.close)
+        const high = Number(point.high)
+        const low = Number(point.low)
+        if (![open, close, high, low].every(Number.isFinite)) return
+        const up = close >= open
+        const color = up ? '#16a34a' : '#dc2626'
+        elements.push(h('line', {
+          key: `wick-${index}`, x1: center, y1: yScale(high), x2: center, y2: yScale(low), stroke: color, strokeWidth: 1,
+        }))
+        const bodyY = yScale(Math.max(open, close))
+        const bodyH = Math.max(1, Math.abs(yScale(open) - yScale(close)))
+        elements.push(h('rect', {
+          key: `body-${index}`, x: center - width / 2, y: bodyY, width, height: bodyH, fill: color, rx: 0.5,
+        }, h('title', null, `${axisLabel(point.x)} · O ${formatNumber(open)} H ${formatNumber(high)} L ${formatNumber(low)} C ${formatNumber(close)}`)))
+        if (index % labelEvery === 0) {
+          elements.push(h('text', {
+            key: `x-${index}`, x: center, y: T + plotH + 17, textAnchor: 'middle', fontSize: 9, fill: '#6b7280',
+          }, data.xType === 'time' ? formatTimeLabel(new Date(point.x).toISOString()) : String(point.x).slice(0, 10)))
+        }
+      })
+      elements.push(h('line', { key: 'axis', x1: L, y1: T + plotH, x2: W - R, y2: T + plotH, stroke: '#9ca3af' }))
+      elements.push(h('text', { key: 'legend-up', x: L, y: 34, fontSize: 10, fill: '#16a34a' }, '■ close ≥ open'))
+      elements.push(h('text', { key: 'legend-down', x: L + 130, y: 34, fontSize: 10, fill: '#dc2626' }, '■ close < open'))
+      elements.push(h('text', { key: 'title', x: L, y: 16, fontSize: 11, fontWeight: 600, fill: '#374151' }, `${data.xLabel} · OHLC`))
+      return h('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'stock chart' }, ...elements)
+    }
+
+    /**
      * Chart dispatcher.
      * @param {object} props - chart payload plus hidden series state.
      * @returns {object} the chart element.
@@ -1796,6 +2685,16 @@ const MAX_UPLOAD_MB = 100
       if (data === null) return h('div', { className: 'dc-empty' }, '—')
       if (data.kind === 'box') return h(BoxChart, { data })
       if (data.kind === 'heatmap') return h(HeatmapChart, { data })
+      if (data.kind === 'pie' || data.kind === 'doughnut') return h(PartToWholeChart, { data, hidden, onToggle })
+      if (data.kind === 'radar') return h(RadarChart, { data, hidden, onToggle })
+      if (data.kind === 'waterfall') return h(WaterfallChart, { data })
+      if (data.kind === 'pareto') return h(ParetoChart, { data })
+      if (data.kind === 'bubble') return h(BubbleChart, { data, hidden, onToggle })
+      if (data.kind === 'combo') return h(ComboChart, { data })
+      if (data.kind === 'treemap') return h(TreemapChart, { data })
+      if (data.kind === 'sunburst') return h(SunburstChart, { data })
+      if (data.kind === 'funnel') return h(FunnelChart, { data })
+      if (data.kind === 'stock') return h(StockChart, { data })
       return h(CartesianChart, { data, hidden, onToggle })
     }
 
@@ -1811,25 +2710,66 @@ const MAX_UPLOAD_MB = 100
       const spec = chart.spec
       const field = (label, control) => h('label', { className: 'dc-field' }, h('span', { className: 'dc-fieldlabel' }, label), control)
       const kindOptions = [
-        ['line', t('chartLine')], ['bar', t('chartBar')], ['scatter', t('chartScatter')],
-        ['histogram', t('chartHistogram')], ['box', t('chartBox')], ['heatmap', t('chartHeatmap')],
+        ['line', t('chartLine')], ['area', t('chartArea')], ['bar', t('chartBar')],
+        ['stackedBar', t('chartStackedBar')], ['combo', t('chartCombo')], ['pie', t('chartPie')],
+        ['doughnut', t('chartDoughnut')], ['scatter', t('chartScatter')], ['bubble', t('chartBubble')],
+        ['radar', t('chartRadar')], ['histogram', t('chartHistogram')], ['box', t('chartBox')],
+        ['heatmap', t('chartHeatmap')], ['waterfall', t('chartWaterfall')], ['pareto', t('chartPareto')],
+        ['treemap', t('chartTreemap')], ['sunburst', t('chartSunburst')], ['funnel', t('chartFunnel')],
+        ['stock', t('chartStock')],
       ]
-      const showAgg = spec.type === 'line' || spec.type === 'bar' || spec.type === 'heatmap'
-      const showGroup = spec.type !== 'histogram'
+      const showAgg = ['line', 'area', 'bar', 'stackedBar', 'combo', 'heatmap', 'pie', 'doughnut', 'radar', 'waterfall', 'pareto', 'treemap', 'sunburst', 'funnel'].includes(spec.type)
+      const showGroup = !['histogram', 'pie', 'doughnut', 'waterfall', 'pareto', 'combo', 'funnel', 'stock'].includes(spec.type)
+      const showSize = spec.type === 'bubble'
+      const showLine = spec.type === 'combo'
+      const showStock = spec.type === 'stock'
       const yRequired = spec.type !== 'heatmap'
+      const numericLike = /int|float|decimal|number|datetime/i
+      const choicesFor = (type) => type === 'bubble'
+        ? columns.filter(column => numericLike.test(String(column.dtype)))
+        : type === 'radar'
+          ? columns.filter(column => !numericLike.test(String(column.dtype)))
+          : columns
+      const xChoices = choicesFor(spec.type)
+      const stockField = (key, label) => h('label', { key, className: 'dc-field' },
+        h('span', { className: 'dc-fieldlabel' }, label),
+        h('select', {
+          className: 'dc-select', value: spec[key],
+          onChange: event => onSpec({ [key]: event.target.value }),
+        },
+        h('option', { value: '' }, t('chartNone')),
+        numeric.map(column => h('option', { key: column.name, value: column.name }, column.name))))
       return h('div', null,
         h('div', { className: 'dc-chartform' },
-          field(t('chartType'), h('select', { className: 'dc-select', value: spec.type, onChange: event => onSpec({ type: event.target.value }) },
+          field(t('chartType'), h('select', { className: 'dc-select', value: spec.type, onChange: event => {
+            const type = event.target.value
+            const nextChoices = choicesFor(type)
+            const nextX = nextChoices.some(column => column.name === spec.x) ? spec.x : (nextChoices[0]?.name ?? '')
+            onSpec({ type, x: nextX })
+          } },
             kindOptions.map(([value, label]) => h('option', { key: value, value }, label)))),
           field(t('chartX'), h('select', { className: 'dc-select', value: spec.x, onChange: event => onSpec({ x: event.target.value }) },
-            columns.map(column => h('option', { key: column.name, value: column.name }, column.name)))),
-          field(spec.type === 'heatmap' ? t('chartValue') : t('chartY'), h('select', {
+            xChoices.map(column => h('option', { key: column.name, value: column.name }, column.name)))),
+          showStock ? [
+            stockField('open', t('chartOpen')),
+            stockField('high', t('chartHigh')),
+            stockField('low', t('chartLow')),
+            stockField('close', t('chartClose')),
+          ] : null,
+          !showStock ? field(showLine ? t('chartBarValue') : spec.type === 'heatmap' ? t('chartValue') : t('chartY'), h('select', {
             className: 'dc-select',
             value: spec.y,
             onChange: event => onSpec({ y: event.target.value }),
           },
           h('option', { value: '' }, t('chartNone')),
-          (spec.type === 'heatmap' ? columns : numeric).map(column => h('option', { key: column.name, value: column.name }, column.name)))),
+          (spec.type === 'heatmap' ? columns : numeric).map(column => h('option', { key: column.name, value: column.name }, column.name)))) : null,
+          showLine ? field(t('chartLineValue'), h('select', {
+            className: 'dc-select',
+            value: spec.y2,
+            onChange: event => onSpec({ y2: event.target.value }),
+          },
+          h('option', { value: '' }, t('chartNone')),
+          numeric.map(column => h('option', { key: column.name, value: column.name }, column.name)))) : null,
           showGroup ? field(spec.type === 'heatmap' ? t('chartCols') : t('chartGroup'), h('select', {
             className: 'dc-select',
             value: spec.group,
@@ -1837,6 +2777,13 @@ const MAX_UPLOAD_MB = 100
           },
           h('option', { value: '' }, t('chartNone')),
           columns.map(column => h('option', { key: column.name, value: column.name }, column.name)))) : null,
+          showSize ? field(t('chartSize'), h('select', {
+            className: 'dc-select',
+            value: spec.size,
+            onChange: event => onSpec({ size: event.target.value }),
+          },
+          h('option', { value: '' }, t('chartNone')),
+          numeric.map(column => h('option', { key: column.name, value: column.name }, column.name)))) : null,
           showAgg ? field(t('chartAgg'), h('select', {
             className: 'dc-select',
             value: spec.agg,
@@ -1852,7 +2799,9 @@ const MAX_UPLOAD_MB = 100
             onChange: event => onSpec({ bins: Number(event.target.value) || 20 }),
           })) : null,
           h('div', { className: 'dc-chartactions' },
-            h('button', { type: 'button', className: 'dc-btn primary', disabled: chart.loading || !spec.x, onClick: onGenerate },
+            h('button', { type: 'button', className: 'dc-btn primary', disabled: chart.loading || !spec.x
+              || (spec.type === 'bubble' && !spec.size) || (showLine && !spec.y2)
+              || (showStock && ['open', 'high', 'low', 'close'].some(key => !spec[key])), onClick: onGenerate },
               chart.loading ? t('busy') : t('generate')),
             h('button', { type: 'button', className: 'dc-btn', disabled: chart.data === null, onClick: onCsv }, t('exportCsv')),
             h('button', { type: 'button', className: 'dc-btn', disabled: chart.data === null, onClick: () => onPng(boxRef.current?.querySelector('svg') ?? null) }, t('exportPng')),
@@ -1878,8 +2827,13 @@ const MAX_UPLOAD_MB = 100
         h('span', { className: 'dc-settingslabel' }, label),
         h('span', { className: 'dc-settingscontrol' }, control, hint ? h('span', { className: 'dc-hint' }, hint) : null))
       const typeOptions = [
-        ['line', t('chartLine')], ['bar', t('chartBar')], ['scatter', t('chartScatter')],
-        ['histogram', t('chartHistogram')], ['box', t('chartBox')], ['heatmap', t('chartHeatmap')],
+        ['line', t('chartLine')], ['area', t('chartArea')], ['bar', t('chartBar')],
+        ['stackedBar', t('chartStackedBar')], ['combo', t('chartCombo')], ['pie', t('chartPie')],
+        ['doughnut', t('chartDoughnut')], ['scatter', t('chartScatter')], ['bubble', t('chartBubble')],
+        ['radar', t('chartRadar')], ['histogram', t('chartHistogram')], ['box', t('chartBox')],
+        ['heatmap', t('chartHeatmap')], ['waterfall', t('chartWaterfall')], ['pareto', t('chartPareto')],
+        ['treemap', t('chartTreemap')], ['sunburst', t('chartSunburst')], ['funnel', t('chartFunnel')],
+        ['stock', t('chartStock')],
       ]
       return h('div', { className: 'dc-settings' },
         h('h3', { className: 'dc-settingstitle' }, t('settings')),
@@ -1901,6 +2855,13 @@ const MAX_UPLOAD_MB = 100
           placeholder: '5000000',
           onChange: event => onChange({ maxRows: event.target.value }),
         }), t('maxRowsHint')),
+        row(t('multiSelectionMode'), h('select', {
+          className: 'dc-select',
+          value: draft.multiSelectionMode ?? 'separate',
+          onChange: event => onChange({ multiSelectionMode: event.target.value }),
+        },
+        h('option', { value: 'separate' }, t('multiSelectionSeparate')),
+        h('option', { value: 'append' }, t('multiSelectionAppend'))), t('multiSelectionHint')),
         row(t('defaultChartType'), h('select', {
           className: 'dc-select',
           value: draft.defaultChartType,
@@ -2286,7 +3247,12 @@ const MAX_UPLOAD_MB = 100
                     h('span', { style: { flex: 1, minWidth: 0 } },
                       h('div', { className: 'dc-dsname' }, entry.name,
                         mine ? null : h('span', { className: 'dc-tag' }, t('otherSession'))),
-                      h('div', { className: 'dc-dsmeta' }, t('meta', { rows: entry.rows.toLocaleString(), cols: entry.cols }))),
+                      h('div', { className: 'dc-dsmeta' },
+                        t('meta', { rows: entry.rows.toLocaleString(), cols: entry.cols }),
+                        entry.origin?.kind === 'selection'
+                          ? ` · ${entry.origin.worktable ? t('worktable') : t('selection')}`
+                            + (entry.origin.sources?.length > 1 ? ` · ${t('selectionSources', { count: entry.origin.sources.length })}` : '')
+                          : '')),
                     ),
                     h('button', {
                       type: 'button',

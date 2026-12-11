@@ -17,7 +17,7 @@ read on your machine and never uploaded.
   a SQL `WHERE` expression.
 - **Query** with SQL: the selected dataset is `data`, every other open dataset
   is `ds<id>`, so several tables can be joined in one statement.
-- **Chart** six types (line, bar, scatter, histogram, box, heatmap) and export
+- **Chart** Excel-style types (line, area, column, stacked column, combo, pie, doughnut, scatter, bubble, radar, histogram, box, heatmap, waterfall, Pareto, treemap, sunburst, funnel, stock) and export
   the chart as CSV or a 2× PNG.
 - **Export** the table or a query result as CSV (UTF-8 with BOM) or XLSX.
 - **Dock** the panel: drag its header, release near the right edge to turn it

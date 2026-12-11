@@ -69,7 +69,11 @@ const SETTINGS_PATH = join(dshHome(), 'data-console', 'settings.json')
 const DATASETS_PATH = join(dshHome(), 'data-console', 'datasets.json')
 /** Dropped/selected files are copied here so the sidecar gets a real path. */
 const UPLOAD_DIR = join(dshHome(), 'data-console', 'cache')
+const SELECTION_DIR = join(dshHome(), 'data-console', 'selections')
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+const MAX_SELECTION_ROWS = 50_000
+const MAX_SELECTION_COLS = 200
+const MAX_SELECTION_CELLS = 200_000
 const UPLOAD_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const MAX_RESTORE = 8
 const MAX_RECENT = 20
@@ -123,10 +127,12 @@ const DEFAULT_SETTINGS = {
   defaultChartType: 'line',
   defaultAgg: 'mean',
   pythonPath: '',
+  multiSelectionMode: 'separate',
 }
 
-const CHART_TYPES = ['line', 'bar', 'scatter', 'histogram', 'box', 'heatmap']
+const CHART_TYPES = ['line', 'area', 'bar', 'stackedBar', 'combo', 'scatter', 'bubble', 'histogram', 'box', 'heatmap', 'pie', 'doughnut', 'radar', 'waterfall', 'pareto', 'treemap', 'funnel', 'sunburst', 'stock']
 const AGGREGATIONS = ['sum', 'mean', 'count', 'min', 'max']
+const MULTI_SELECTION_MODES = ['separate', 'append']
 
 /**
  * Validate persisted settings, dropping unknown or out-of-range values.
@@ -142,6 +148,7 @@ function normalizeSettings(input) {
   if (Number.isFinite(rows) && rows >= 1 && rows <= 50_000_000) settings.maxRows = Math.round(rows)
   if (CHART_TYPES.includes(source.defaultChartType)) settings.defaultChartType = source.defaultChartType
   if (AGGREGATIONS.includes(source.defaultAgg)) settings.defaultAgg = source.defaultAgg
+  if (MULTI_SELECTION_MODES.includes(source.multiSelectionMode)) settings.multiSelectionMode = source.multiSelectionMode
   if (typeof source.pythonPath === 'string') settings.pythonPath = source.pythonPath.trim().slice(0, 500)
   return settings
 }
@@ -507,6 +514,17 @@ export function apply(ctx, config) {
   let datasetState = loadDatasetState()
   let restoreStarted = false
 
+  /** Drop internal selection snapshots left in Recent by older builds. */
+  function pruneInternalRecent() {
+    const recent = datasetState.recent.filter(entry => !entry.path.startsWith(SELECTION_DIR))
+    if (recent.length !== datasetState.recent.length) {
+      datasetState.recent = recent
+      saveDatasetState()
+    }
+  }
+
+  pruneInternalRecent()
+
   /** Persist the open/recent lists. */
   function saveDatasetState() {
     try {
@@ -531,6 +549,8 @@ export function apply(ctx, config) {
       requestedSheet,
       ownerSessionId: record.ownerSessionId ?? null,
       openedAt: now,
+      name: record.name,
+      origin: record.origin ?? null,
     }, ...datasetState.open.filter(entry => !same(entry))].slice(0, MAX_RESTORE)
     datasetState.recent = [{
       path: record.path,
@@ -555,6 +575,18 @@ export function apply(ctx, config) {
   }
 
   /**
+   * Drop an internal snapshot from Recent (selection snapshots are cache files,
+   * not user documents).
+   * @param {string} path - snapshot path.
+   * @returns {void}
+   */
+  function forgetRecent(path) {
+    const before = datasetState.recent.length
+    datasetState.recent = datasetState.recent.filter(entry => entry.path !== path)
+    if (datasetState.recent.length !== before) saveDatasetState()
+  }
+
+  /**
    * Re-open the datasets that were open before the last restart.
    * Runs in the background; missing files are skipped, failures logged.
    * @returns {Promise<void>}
@@ -570,7 +602,15 @@ export function apply(ctx, config) {
         continue
       }
       try {
-        await openDataset(entry.path, undefined, entry.requestedSheet ?? null, entry.ownerSessionId ?? null, true)
+        const restored = await openDataset(entry.path, undefined, entry.requestedSheet ?? null, entry.ownerSessionId ?? null, true)
+        const record = datasets.get(restored.dataset.id)
+        if (record !== undefined) {
+          if (typeof entry.name === 'string' && entry.name !== '') record.name = entry.name
+          if (entry.origin && typeof entry.origin === 'object') {
+            record.origin = entry.origin
+            if (record.origin.kind === 'selection') forgetRecent(record.path)
+          }
+        }
       } catch (error) {
         log(`restore skipped: ${entry.path}: ${error instanceof Error ? error.message : String(error)}`)
       }
@@ -659,6 +699,148 @@ export function apply(ctx, config) {
   }
 
   /**
+   * Build and register a dataset from one Excel selection snapshot.
+   * The snapshot is stored as JSON records so a later Excel selection can be
+   * appended or restored after a restart.
+   * @param {object} body - selection payload from the Excel editor.
+   * @param {string | null} sessionId - session that owns the dataset.
+   * @returns {Promise<object>} dataset, profile and apply mode.
+   */
+  async function openSelection(body, sessionId) {
+    if (body === null || typeof body !== 'object') throw selectionFailure('INVALID_SELECTION', 'a selection payload is required')
+    const rawColumns = Array.isArray(body.columns) ? body.columns : null
+    const rawRows = Array.isArray(body.rows) ? body.rows : null
+    if (rawColumns === null || rawColumns.length === 0) throw selectionFailure('INVALID_SELECTION', 'columns are required')
+    if (rawRows === null || rawRows.length === 0) throw selectionFailure('INVALID_SELECTION', 'no data rows were selected')
+    if (rawColumns.length > MAX_SELECTION_COLS) throw selectionFailure('SELECTION_LIMIT', `at most ${MAX_SELECTION_COLS} columns per selection`)
+    if (rawRows.length > MAX_SELECTION_ROWS) throw selectionFailure('SELECTION_LIMIT', `at most ${MAX_SELECTION_ROWS} rows per selection`)
+    if (rawColumns.length * rawRows.length > MAX_SELECTION_CELLS) {
+      throw selectionFailure('SELECTION_LIMIT', `at most ${MAX_SELECTION_CELLS} cells per selection`)
+    }
+    const used = new Set()
+    const columns = rawColumns.map((value, index) => {
+      let name = typeof value === 'string' ? value.trim() : ''
+      if (name === '') name = `column_${index + 1}`
+      name = name.slice(0, 200)
+      let unique = name
+      let suffix = 2
+      while (used.has(unique)) {
+        unique = `${name}_${suffix}`
+        suffix += 1
+      }
+      used.add(unique)
+      return unique
+    })
+    const rows = rawRows.map((row, rowIndex) => {
+      if (!Array.isArray(row) || row.length !== columns.length) {
+        throw selectionFailure('INVALID_SELECTION', `row ${rowIndex + 1} does not match the column count`)
+      }
+      return row.map(value => {
+        if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
+        if (typeof value === 'number' && Number.isFinite(value)) return value
+        throw selectionFailure('INVALID_SELECTION', `row ${rowIndex + 1} contains an unsupported value`)
+      })
+    })
+    const rawSource = body.source !== null && typeof body.source === 'object' ? body.source : {}
+    const source = {
+      path: typeof rawSource.path === 'string' ? rawSource.path.slice(0, 2000) : '',
+      sheet: typeof rawSource.sheet === 'string' ? rawSource.sheet.slice(0, 200) : '',
+      range: typeof rawSource.range === 'string' ? rawSource.range.slice(0, 200) : '',
+      modified: rawSource.modified === true,
+    }
+    if (source.path === '' || source.range === '') throw selectionFailure('INVALID_SELECTION', 'selection source path and range are required')
+    const mode = body.mode === 'append' || body.mode === 'separate'
+      ? body.mode
+      : effectiveSettings().multiSelectionMode
+    const requestedName = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : ''
+    const fallbackName = [basename(source.path), source.sheet, source.range].filter(Boolean).join(' · ')
+
+    let target = null
+    let worktable = false
+    let allRows = rows
+    let sources = [source]
+    let name = requestedName || fallbackName
+    if (mode === 'append') {
+      worktable = true
+      const candidates = [...datasets.values()]
+        .filter(record => record.origin?.worktable === true
+          && (sessionId === null || record.ownerSessionId === sessionId || record.ownerSessionId === null))
+        .sort((left, right) => (right.openedAt ?? 0) - (left.openedAt ?? 0))
+      target = candidates[0] ?? null
+      if (target !== null) {
+        const targetColumns = Array.isArray(target.origin?.columns) ? target.origin.columns : []
+        if (targetColumns.length !== columns.length || targetColumns.some((value, index) => value !== columns[index])) {
+          throw selectionFailure('SCHEMA_MISMATCH',
+            `the selection columns (${columns.join(', ')}) do not match the worktable columns (${targetColumns.join(', ')})`)
+        }
+        let existing
+        try {
+          existing = JSON.parse(readFileSync(target.path, 'utf8'))
+        } catch (error) {
+          throw selectionFailure('SCHEMA_MISMATCH', `the worktable could not be read: ${error instanceof Error ? error.message : String(error)}`)
+        }
+        if (!Array.isArray(existing)) throw selectionFailure('SCHEMA_MISMATCH', 'the worktable file is not a selection snapshot')
+        allRows = existing.concat(rows)
+        sources = Array.isArray(target.origin?.sources) ? [...target.origin.sources, source] : [source]
+        name = target.name || '工作集'
+      } else {
+        name = '工作集'
+      }
+    }
+
+    mkdirSync(SELECTION_DIR, { recursive: true })
+    const records = allRows.map(row => Object.fromEntries(columns.map((column, index) => [column, row[index]])))
+    const stamp = `${Date.now()}-${createHash('sha1').update(JSON.stringify({ columns, records, source: sources })).digest('hex').slice(0, 10)}`
+    const path = join(SELECTION_DIR, `selection-${stamp}.json`)
+    writeFileSync(path, `${JSON.stringify(records)}\n`, 'utf8')
+
+    let opened
+    try {
+      opened = await openDataset(path, undefined, null, sessionId)
+    } catch (error) {
+      rmSync(path, { force: true })
+      throw error
+    }
+    const record = datasets.get(opened.dataset.id)
+    if (record === undefined) throw new Error('the selection dataset disappeared while opening')
+    record.name = name
+    record.origin = {
+      kind: 'selection',
+      worktable,
+      columns,
+      sources,
+      createdAt: Date.now(),
+    }
+    rememberDataset(record)
+    forgetRecent(record.path)
+    if (target !== null) {
+      datasets.delete(target.id)
+      await sidecar.call('close', { dataset: target.id }).catch(() => {})
+      forgetDataset(target)
+      forgetRecent(target.path)
+      if (target.path.startsWith(SELECTION_DIR)) rmSync(target.path, { force: true })
+    }
+    return {
+      mode,
+      worktable,
+      dataset: publicDataset(record),
+      profile: record.profile,
+    }
+  }
+
+  /**
+   * Build one selection validation error.
+   * @param {string} code - stable error code.
+   * @param {string} message - readable message.
+   * @returns {Error} an error carrying the code.
+   */
+  function selectionFailure(code, message) {
+    const error = new Error(message)
+    error.code = code
+    return error
+  }
+
+  /**
    * Re-register one dataset when the sidecar process has been replaced.
    * @param {object} record - stored dataset.
    * @returns {Promise<void>}
@@ -720,6 +902,7 @@ export function apply(ctx, config) {
       memoryBytes: record.memoryBytes ?? 0,
       openedAt: record.openedAt,
       ownerSessionId: record.ownerSessionId ?? null,
+      origin: record.origin ?? null,
     }
   }
 
@@ -962,7 +1145,10 @@ export function apply(ctx, config) {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         const code = error?.code ?? 'ERROR'
-        const status = code === 'NO_PYTHON' ? 503 : /not found|unknown dataset|required|unsupported|limit is/.test(message) ? 400 : 500
+        const status = code === 'NO_PYTHON' ? 503
+          : code === 'SCHEMA_MISMATCH' ? 409
+            : code === 'INVALID_SELECTION' || code === 'SELECTION_LIMIT' ? 400
+              : /not found|unknown dataset|required|unsupported|limit is/.test(message) ? 400 : 500
         return json(status, { ok: false, error: { code: String(code), message } })
       }
     }
@@ -980,10 +1166,12 @@ export function apply(ctx, config) {
         settings: effectiveSettings(),
         supported: [...SUPPORTED],
         datasets: listDatasets(new URL(request.url).searchParams.get('sessionId')),
-        recent: datasetState.recent.map(entry => ({
-          ...entry,
-          exists: existsSync(entry.path),
-        })),
+        recent: datasetState.recent
+          .filter(entry => !entry.path.startsWith(SELECTION_DIR))
+          .map(entry => ({
+            ...entry,
+            exists: existsSync(entry.path),
+          })),
       })),
     },
     {
@@ -1013,6 +1201,15 @@ export function apply(ctx, config) {
       fetch: route(async (request) => {
         const body = await request.json()
         return await openDataset(body.path, body.baseDir ?? lastDir, body.sheet, body.sessionId ?? null)
+      }),
+    },
+    {
+      path: '/api/data-console/selection',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => {
+        const body = await request.json()
+        return await openSelection(body, typeof body.sessionId === 'string' ? body.sessionId : null)
       }),
     },
     {
@@ -1100,6 +1297,10 @@ export function apply(ctx, config) {
         datasets.delete(record.id)
         forgetDataset(record)
         await sidecar.call('close', { dataset: record.id }).catch(() => {})
+        if (record.origin?.kind === 'selection' && record.path.startsWith(SELECTION_DIR)) {
+          forgetRecent(record.path)
+          rmSync(record.path, { force: true })
+        }
         return { closed: record.id }
       }),
     },

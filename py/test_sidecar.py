@@ -89,6 +89,13 @@ class SidecarTests(unittest.TestCase):
         big = pd.DataFrame({"x": range(500)})
         big.to_csv(cls.dir / "big.csv", index=False)
         (cls.dir / "gbk.csv").write_bytes("名称,值\n温度,1.5\n压力,2.5\n".encode("gb18030"))
+        pd.DataFrame({
+            "date": pd.date_range("2026-01-01", periods=8, freq="D").astype(str),
+            "open": [10.0, 10.5, 10.2, 11.0, 11.4, 11.1, 11.8, 12.0],
+            "high": [10.8, 10.9, 10.7, 11.5, 11.8, 11.6, 12.1, 12.4],
+            "low": [9.8, 10.2, 10.0, 10.8, 11.2, 10.9, 11.5, 11.8],
+            "close": [10.6, 10.3, 10.9, 11.4, 11.3, 11.5, 12.0, 12.2],
+        }).to_csv(cls.dir / "prices.csv", index=False)
 
     @classmethod
     def tearDownClass(cls):
@@ -184,8 +191,57 @@ class SidecarTests(unittest.TestCase):
         self.assertLessEqual(len(hist["series"][0]["points"]), 50)
         heat = self.side.ok("chart", dataset=dataset_id, spec={"type": "heatmap", "x": "channel", "group": "code", "y": "value", "agg": "mean"})
         self.assertEqual(heat["rows"], ["A", "B"])
+        area = self.side.ok("chart", dataset=dataset_id, spec={"type": "area", "x": "channel", "y": "value", "group": "code", "agg": "mean"})
+        self.assertEqual(area["kind"], "area")
+        stacked = self.side.ok("chart", dataset=dataset_id, spec={"type": "stackedBar", "x": "channel", "y": "value", "group": "code", "agg": "sum"})
+        self.assertEqual(stacked["kind"], "stackedBar")
+        pie = self.side.ok("chart", dataset=dataset_id, spec={"type": "pie", "x": "channel", "y": "value", "agg": "sum"})
+        self.assertEqual(pie["kind"], "pie")
+        self.assertEqual(len(pie["slices"]), 2)
+        doughnut = self.side.ok("chart", dataset=dataset_id, spec={"type": "doughnut", "x": "channel", "y": "value", "agg": "sum"})
+        self.assertEqual(doughnut["kind"], "doughnut")
+        radar = self.side.ok("chart", dataset=dataset_id, spec={"type": "radar", "x": "channel", "y": "value", "group": "code", "agg": "mean"})
+        self.assertEqual(radar["kind"], "radar")
+        bubble = self.side.ok("chart", dataset=dataset_id, spec={"type": "bubble", "x": "time", "y": "value", "size": "value", "group": "channel"})
+        self.assertEqual(bubble["kind"], "bubble")
+        waterfall = self.side.ok("chart", dataset=dataset_id, spec={"type": "waterfall", "x": "channel", "y": "value", "agg": "sum"})
+        self.assertEqual(len(waterfall["points"]), 2)
+        pareto = self.side.ok("chart", dataset=dataset_id, spec={"type": "pareto", "x": "channel", "y": "value", "agg": "sum"})
+        self.assertEqual(len(pareto["points"]), 2)
+        combo = self.side.ok("chart", dataset=dataset_id, spec={"type": "combo", "x": "channel", "y": "value", "y2": "value", "agg": "mean"})
+        self.assertEqual(len(combo["series"]), 2)
+        self.assertEqual(combo["series"][0]["type"], "bar")
+        self.assertEqual(combo["series"][1]["type"], "line")
+        treemap = self.side.ok("chart", dataset=dataset_id, spec={"type": "treemap", "x": "channel", "y": "value", "group": "code", "agg": "sum"})
+        self.assertEqual(treemap["kind"], "treemap")
+        self.assertGreaterEqual(len(treemap["groups"]), 1)
+        sunburst = self.side.ok("chart", dataset=dataset_id, spec={"type": "sunburst", "x": "channel", "y": "value", "group": "code", "agg": "sum"})
+        self.assertEqual(sunburst["kind"], "sunburst")
+        self.assertGreaterEqual(len(sunburst["groups"]), 1)
+        funnel = self.side.ok("chart", dataset=dataset_id, spec={"type": "funnel", "x": "channel", "y": "value", "agg": "sum"})
+        self.assertEqual(len(funnel["points"]), 2)
+        bad_combo = self.side.call("chart", dataset=dataset_id, spec={"type": "combo", "x": "channel", "y": "value"})
+        self.assertFalse(bad_combo["ok"])
+        bad_bubble = self.side.call("chart", dataset=dataset_id, spec={"type": "bubble", "x": "channel", "y": "value", "size": "value"})
+        self.assertFalse(bad_bubble["ok"])
+        bad_radar = self.side.call("chart", dataset=dataset_id, spec={"type": "radar", "x": "value", "y": "value"})
+        self.assertFalse(bad_radar["ok"])
         bad = self.side.call("chart", dataset=dataset_id, spec={"type": "scatter", "x": "channel", "y": "value"})
         self.assertFalse(bad["ok"])
+
+    def test_stock_chart(self):
+        prices_id = self.open("prices.csv")["dataset"]["id"]
+        stock = self.side.ok("chart", dataset=prices_id, spec={
+            "type": "stock", "x": "date", "open": "open", "high": "high", "low": "low", "close": "close",
+        })
+        self.assertEqual(stock["kind"], "stock")
+        self.assertEqual(len(stock["points"]), 8)
+        self.assertEqual(stock["xType"], "time")
+        self.assertIn("high", stock["points"][0])
+        bad_stock = self.side.call("chart", dataset=prices_id, spec={
+            "type": "stock", "x": "date", "open": "open", "high": "high", "low": "low",
+        })
+        self.assertFalse(bad_stock["ok"])
 
     def test_export_csv_and_xlsx(self):
         dataset_id = self.open("sensor.csv")["dataset"]["id"]

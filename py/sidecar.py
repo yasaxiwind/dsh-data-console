@@ -480,6 +480,305 @@ def _grouped_chart(frame, kind, x_name, y_name, group_name, agg, max_points=400,
     }
 
 
+def _value_label(agg: str, column: str) -> str:
+    """Label for an aggregated value column."""
+    return f"count({column})" if agg == "count" else f"{agg}({column})"
+
+
+def _category_totals(frame, x_name, y_name, agg):
+    """Aggregate one numeric column per category, descending, with non-null values."""
+    x_col = column_by_name(frame, x_name)
+    y_col = column_by_name(frame, y_name)
+    if x_col is None or y_col is None:
+        raise ValueError("x and y columns are required")
+    subset = frame[[x_col, y_col]].dropna(subset=[y_col])
+    if len(subset) == 0:
+        raise ValueError("no rows with both x and y present")
+    if agg == "count":
+        grouped = subset.groupby(x_col, dropna=False).size().rename("__value__").reset_index()
+    else:
+        grouped = subset.groupby(x_col, dropna=False)[y_col].agg(agg).rename("__value__").reset_index()
+    grouped = grouped.dropna(subset=["__value__"])
+    return x_col, y_col, grouped.sort_values("__value__", ascending=False, kind="mergesort")
+
+
+def _pie_chart(frame, kind, x_name, y_name, agg, max_categories=12):
+    """Pie/doughnut: positive category totals, with the tail combined as Other."""
+    x_col, y_col, grouped = _category_totals(frame, x_name, y_name, agg)
+    grouped = grouped[grouped["__value__"] > 0]
+    if len(grouped) == 0:
+        raise ValueError("pie charts need positive values")
+    slices = []
+    for _, row in grouped.head(max_categories).iterrows():
+        slices.append({"name": str(axis_value(row[x_col])), "value": to_py(row["__value__"])})
+    rest = grouped.iloc[max_categories:]
+    if len(rest) > 0:
+        slices.append({"name": "Other", "value": to_py(rest["__value__"].sum())})
+    total = to_py(sum(item["value"] for item in slices))
+    return {
+        "kind": kind,
+        "xType": _x_kind(frame[x_col]),
+        "xLabel": str(x_col),
+        "yLabel": _value_label(agg, y_col),
+        "slices": slices,
+        "total": total,
+    }
+
+
+def _waterfall_chart(frame, x_name, y_name, agg, max_categories=40):
+    """Running-total bars: each category contributes between two cumulative levels."""
+    x_col, y_col, grouped = _category_totals(frame, x_name, y_name, agg)
+    x_type = _x_kind(frame[x_col])
+    if x_type == "time":
+        grouped = grouped.assign(__x__=pd.to_datetime(grouped[x_col], errors="coerce")).sort_values("__x__")
+    else:
+        grouped = grouped.sort_values(x_col, kind="mergesort")
+    grouped = grouped.head(max_categories)
+    points = []
+    running = 0.0
+    for _, row in grouped.iterrows():
+        value = float(row["__value__"])
+        start = running
+        running += value
+        points.append({
+            "name": str(axis_value(row[x_col])),
+            "value": to_py(value),
+            "start": to_py(start),
+            "end": to_py(running),
+        })
+    return {
+        "kind": "waterfall",
+        "xType": x_type,
+        "xLabel": str(x_col),
+        "yLabel": _value_label(agg, y_col),
+        "points": points,
+        "total": to_py(running),
+    }
+
+
+def _pareto_chart(frame, x_name, y_name, agg, max_categories=20):
+    """Sorted bars plus the cumulative percentage line."""
+    x_col, y_col, grouped = _category_totals(frame, x_name, y_name, agg)
+    grouped = grouped[grouped["__value__"] > 0].head(max_categories)
+    if len(grouped) == 0:
+        raise ValueError("Pareto charts need positive values")
+    total = float(grouped["__value__"].sum())
+    points = []
+    running = 0.0
+    for _, row in grouped.iterrows():
+        value = float(row["__value__"])
+        running += value
+        points.append({
+            "name": str(axis_value(row[x_col])),
+            "value": to_py(value),
+            "cumulative": round(running / total * 100, 4),
+        })
+    return {
+        "kind": "pareto",
+        "xType": _x_kind(frame[x_col]),
+        "xLabel": str(x_col),
+        "yLabel": _value_label(agg, y_col),
+        "points": points,
+    }
+
+
+def _bubble_chart(frame, x_name, y_name, size_name, group_name, max_points=800):
+    """Scatter with a third numeric value controlling the point radius."""
+    x_col = column_by_name(frame, x_name)
+    y_col = column_by_name(frame, y_name)
+    size_col = column_by_name(frame, size_name)
+    if x_col is None or y_col is None or size_col is None:
+        raise ValueError("bubble charts need x, y and size columns")
+    if _x_kind(frame[x_col]) == "category":
+        raise ValueError("bubble charts need numeric or date x, y and size columns")
+    if not pd.api.types.is_numeric_dtype(frame[y_col]) or not pd.api.types.is_numeric_dtype(frame[size_col]):
+        raise ValueError("bubble charts need numeric y and size columns")
+    group_col = column_by_name(frame, group_name) if group_name else None
+    columns = list(dict.fromkeys([x_col, y_col, size_col] + ([group_col] if group_col is not None else [])))
+    subset = frame[columns].dropna(subset=[x_col, y_col, size_col])
+    sizes = pd.to_numeric(subset[size_col], errors="coerce").dropna()
+    if len(sizes) == 0:
+        raise ValueError("the size column has no numeric values")
+    if len(subset) > max_points:
+        subset = subset.sample(n=max_points, random_state=0)
+    lo = float(sizes.min())
+    hi = float(sizes.max())
+    span = hi - lo or 1.0
+    series = []
+    groups = [(None, subset)] if group_col is None else list(subset.groupby(group_col, dropna=False))
+    for group_value, part in groups:
+        points = []
+        for _, row in part.iterrows():
+            size = float(row[size_col])
+            points.append({
+                "x": axis_value(row[x_col]),
+                "y": to_py(row[y_col]),
+                "size": to_py(size),
+                "r": round(4.0 + (size - lo) / span * 14.0, 3),
+            })
+        series.append({"name": "points" if group_col is None else str(to_py(group_value)), "points": points})
+    return {
+        "kind": "bubble",
+        "xType": _x_kind(frame[x_col]),
+        "xLabel": str(x_col),
+        "yLabel": str(y_col),
+        "sizeLabel": str(size_col),
+        "series": series,
+    }
+
+
+def _combo_chart(frame, x_name, y_name, y2_name, agg, max_points=400):
+    """Column plus line on a secondary axis."""
+    x_col = column_by_name(frame, x_name)
+    y_col = column_by_name(frame, y_name)
+    y2_col = column_by_name(frame, y2_name)
+    if x_col is None or y_col is None or y2_col is None:
+        raise ValueError("combo charts need x, bar value and line value columns")
+
+    def aggregate(column):
+        part = frame[[x_col, column]].dropna(subset=[column])
+        if agg == "count":
+            return part.groupby(x_col, dropna=False).size().rename("__value__").reset_index()
+        return part.groupby(x_col, dropna=False)[column].agg(agg).rename("__value__").reset_index()
+
+    left = aggregate(y_col).rename(columns={"__value__": "__bar__"})
+    right = aggregate(y2_col).rename(columns={"__value__": "__line__"})
+    merged = left.merge(right, on=x_col, how="inner").dropna(subset=["__bar__", "__line__"])
+    if len(merged) == 0:
+        raise ValueError("no rows with both bar and line values")
+    x_type = _x_kind(frame[x_col])
+    if x_type == "time":
+        merged = merged.assign(__x__=pd.to_datetime(merged[x_col], errors="coerce")).sort_values("__x__")
+    else:
+        merged = merged.sort_values(x_col, kind="mergesort")
+    merged = merged.head(max_points)
+    points_bar = [{"x": axis_value(row[x_col]), "y": to_py(row["__bar__"])} for _, row in merged.iterrows()]
+    points_line = [{"x": axis_value(row[x_col]), "y": to_py(row["__line__"])} for _, row in merged.iterrows()]
+    return {
+        "kind": "combo",
+        "xType": x_type,
+        "xLabel": str(x_col),
+        "yLabel": _value_label(agg, y_col),
+        "y2Label": _value_label(agg, y2_col),
+        "series": [
+            {"name": _value_label(agg, y_col), "type": "bar", "points": points_bar},
+            {"name": _value_label(agg, y2_col), "type": "line", "points": points_line},
+        ],
+    }
+
+
+def _treemap_chart(frame, x_name, y_name, group_name, agg, max_groups=8, max_leaves=30, kind="treemap"):
+    """Two-level treemap or sunburst: optional parent groups with leaf categories."""
+    x_col = column_by_name(frame, x_name)
+    y_col = column_by_name(frame, y_name)
+    if x_col is None or y_col is None:
+        raise ValueError("treemaps need x and value columns")
+    group_col = column_by_name(frame, group_name) if group_name else None
+    keys = [group_col, x_col] if group_col is not None else [x_col]
+    subset = frame[keys + [y_col]].dropna(subset=[y_col])
+    if agg == "count":
+        grouped = subset.groupby(keys, dropna=False).size().rename("__value__").reset_index()
+    else:
+        grouped = subset.groupby(keys, dropna=False)[y_col].agg(agg).rename("__value__").reset_index()
+    grouped = grouped[grouped["__value__"] > 0]
+    if len(grouped) == 0:
+        raise ValueError("treemaps need positive values")
+    groups = []
+    if group_col is None:
+        parts = [("All", grouped)]
+    else:
+        parts = list(grouped.groupby(group_col, dropna=False))
+    for group_value, part in parts:
+        leaves = part.sort_values("__value__", ascending=False, kind="mergesort").head(max_leaves)
+        leaves = [
+            {"name": str(axis_value(row[x_col])), "value": to_py(row["__value__"])}
+            for _, row in leaves.iterrows()
+        ]
+        groups.append({
+            "name": "All" if group_col is None else str(axis_value(group_value)),
+            "value": to_py(sum(item["value"] for item in leaves)),
+            "leaves": leaves,
+        })
+    groups.sort(key=lambda item: item["value"], reverse=True)
+    if len(groups) > max_groups:
+        rest = groups[max_groups:]
+        groups = groups[:max_groups]
+        groups.append({
+            "name": "Other",
+            "value": to_py(sum(item["value"] for item in rest)),
+            "leaves": [{"name": "Other", "value": to_py(sum(item["value"] for item in rest))}],
+        })
+    return {
+        "kind": kind,
+        "xLabel": str(x_col),
+        "yLabel": _value_label(agg, y_col),
+        "groups": groups,
+    }
+
+
+def _funnel_chart(frame, x_name, y_name, agg, max_categories=20):
+    """Ordered funnel stages, largest first."""
+    x_col, y_col, grouped = _category_totals(frame, x_name, y_name, agg)
+    grouped = grouped[grouped["__value__"] > 0].head(max_categories)
+    if len(grouped) == 0:
+        raise ValueError("funnels need positive values")
+    total = to_py(grouped["__value__"].sum())
+    points = [
+        {"name": str(axis_value(row[x_col])), "value": to_py(row["__value__"])}
+        for _, row in grouped.iterrows()
+    ]
+    return {
+        "kind": "funnel",
+        "xLabel": str(x_col),
+        "yLabel": _value_label(agg, y_col),
+        "points": points,
+        "total": total,
+    }
+
+
+def _stock_chart(frame, x_name, open_name, high_name, low_name, close_name, max_points=300):
+    """OHLC candlesticks from four numeric columns."""
+    x_col = column_by_name(frame, x_name)
+    columns = {
+        "open": column_by_name(frame, open_name),
+        "high": column_by_name(frame, high_name),
+        "low": column_by_name(frame, low_name),
+        "close": column_by_name(frame, close_name),
+    }
+    if x_col is None or any(value is None for value in columns.values()):
+        raise ValueError("stock charts need x, open, high, low and close columns")
+    selected = list(dict.fromkeys([x_col, *columns.values()]))
+    subset = frame[selected].copy()
+    for key, column in columns.items():
+        subset[column] = pd.to_numeric(subset[column], errors="coerce")
+    subset = subset.dropna(subset=[x_col, *columns.values()])
+    if len(subset) == 0:
+        raise ValueError("no rows with a date and four OHLC values")
+    x_type = _x_kind(frame[x_col])
+    if x_type == "time":
+        subset = subset.assign(__x__=pd.to_datetime(subset[x_col], errors="coerce")).sort_values("__x__")
+    else:
+        subset = subset.sort_values(x_col, kind="mergesort")
+    subset = subset.head(max_points)
+    points = []
+    for _, row in subset.iterrows():
+        points.append({
+            "x": axis_value(row[x_col]),
+            "open": to_py(row[columns["open"]]),
+            "high": to_py(row[columns["high"]]),
+            "low": to_py(row[columns["low"]]),
+            "close": to_py(row[columns["close"]]),
+        })
+    return {
+        "kind": "stock",
+        "xType": x_type,
+        "xLabel": str(x_col),
+        "yLabel": "OHLC",
+        "points": points,
+    }
+
+
+
 def _scatter_chart(frame, x_name, y_name, group_name, max_points=1500):
     x_col = column_by_name(frame, x_name)
     y_col = column_by_name(frame, y_name)
@@ -604,6 +903,8 @@ def chart_of(dataset: Dataset, spec: dict) -> dict:
     frame = dataset.frame
     spec = spec or {}
     kind = str(spec.get("type") or "line").lower()
+    if kind == "stackedbar":
+        kind = "stackedBar"
     x_name = spec.get("x")
     y_name = spec.get("y")
     group_name = spec.get("group") or None
@@ -613,13 +914,38 @@ def chart_of(dataset: Dataset, spec: dict) -> dict:
     bins = max(3, min(int(spec.get("bins") or 20), 100))
     if kind == "scatter":
         return _scatter_chart(frame, x_name, y_name, group_name)
+    if kind == "combo":
+        return _combo_chart(frame, x_name, y_name, spec.get("y2"), agg)
+    if kind == "treemap":
+        return _treemap_chart(frame, x_name, y_name, group_name, agg)
+    if kind == "sunburst":
+        return _treemap_chart(frame, x_name, y_name, group_name, agg, kind="sunburst")
+    if kind == "funnel":
+        return _funnel_chart(frame, x_name, y_name, agg)
+    if kind == "stock":
+        return _stock_chart(frame, x_name, spec.get("open"), spec.get("high"), spec.get("low"), spec.get("close"))
+    if kind == "bubble":
+        return _bubble_chart(frame, x_name, y_name, spec.get("size"), group_name)
     if kind == "histogram":
         return _histogram_chart(frame, x_name, y_name, bins)
     if kind == "box":
         return _box_chart(frame, y_name, group_name)
     if kind == "heatmap":
         return _heatmap_chart(frame, x_name, y_name, group_name, agg)
-    if kind not in ("line", "bar"):
+    if kind in ("pie", "doughnut"):
+        return _pie_chart(frame, kind, x_name, y_name, agg)
+    if kind == "waterfall":
+        return _waterfall_chart(frame, x_name, y_name, agg)
+    if kind == "pareto":
+        return _pareto_chart(frame, x_name, y_name, agg)
+    if kind == "radar":
+        result = _grouped_chart(frame, kind, x_name, y_name, group_name, agg)
+        if result["xType"] != "category":
+            raise ValueError("radar charts need a categorical x column")
+        if not result["series"] or len(result["series"][0]["points"]) < 2:
+            raise ValueError("radar charts need at least two categories")
+        return result
+    if kind not in ("line", "bar", "area", "stackedBar"):
         raise ValueError(f"unknown chart type: {kind}")
     return _grouped_chart(frame, kind, x_name, y_name, group_name, agg)
 

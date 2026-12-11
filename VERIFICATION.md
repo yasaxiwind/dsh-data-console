@@ -1,5 +1,7 @@
 # Data console — M1 verification
 
+> Current release: 1.0.5 (2026-12-11); see the M12 section at the end.
+
 Date: 2026-11-24 · DSH 0.2.2-rc.5 (Desktop profile) · plugin 1.0.4
 
 ## Installed state
@@ -242,11 +244,26 @@ Screenshot: `browser-screenshots/dc-110-sidebar-inset.png`.
 | Files | `client.js` only (+35 / −27), no runtime logic change. Screenshots: `browser-screenshots/dark-profile.png`, `dark-table-real.png`, `dark-chart-real.png`, `dark-settings-real.png`, `dark-sidebar-real.png`, `light-table-real.png`. |
 
 
+## M12 (1.0.5) — selection import, chart expansion and README refresh
+
+Date: 2026-12-11 · plugin 1.0.5
+
+| Item | Result |
+|---|---|
+| Excel selection API | `POST /api/data-console/selection` accepts separate snapshots and append worktables; source/range validation, column-name de-duplication, 50,000-row / 200-column / 200,000-cell limits, `409 SCHEMA_MISMATCH` for changed columns. |
+| Selection lifecycle | Restart restores selection/worktable datasets with `origin`; close deletes the snapshot; append deletes the replaced worktable snapshot; internal snapshots are pruned from Recent at startup and on close. |
+| Route smoke | `node test/routes-smoke.mjs` against a temporary demo profile: **18/18 assertions**, including selection open, append, schema mismatch, malformed row 400, snapshot cleanup and recent exclusion. |
+| UI checks | Dataset cards show `Excel 选区` / `工作集 · N 个来源`; settings show `Excel 多选区处理方式`; selection restore after a Host restart; snapshots removed after close. |
+| Charts | 19 chart types in the selector (line, area, column, stacked column, combo, pie, doughnut, scatter, bubble, radar, histogram, box, heatmap, waterfall, Pareto, treemap, sunburst, funnel, stock); a bar chart and sunburst were generated without page errors. |
+| Sidecar | `npm test` → **15/15** sidecar protocol tests. |
+| Package | `npm run verify:package` → **72 checks passed**; client/host/Python syntax checks pass. |
+| Privacy | README screenshots were cropped/redacted to remove the local path placeholder; the design-only Figure Studio note was moved outside the plugin; no token, dataset, cache or scratch files are tracked. |
+
 ## M11 (1.0.4) — privacy cleanup
 
 | Item | Result |
 |---|---|
-| Historical screenshots | Old storefront images containing a user avatar/nickname, skin artifacts and CNKI paper data were replaced across history with the synthetic `examples/regional-sales.csv` screenshots. |
-| Local paths | `C:\Users\<name>` references in `VERIFICATION.md` replaced with `<USERPROFILE>`; repository-wide scan for credentials, private keys and personal paths is clean at HEAD. |
+| Historical screenshots | Old storefront images containing a user avatar/nickname, skin artifacts and personal data were replaced across history with the synthetic `examples/regional-sales.csv` screenshots. |
+| Local paths | User-profile paths in `VERIFICATION.md` were replaced with `<USERPROFILE>`; repository-wide scan for credentials, private keys and personal paths is clean at HEAD. |
 | Artifacts | npm 1.0.4 is the clean replacement; old npm versions await unpublish through the npm website/account 2FA (granular bypass-2FA tokens cannot unpublish). GitHub Release assets were rebuilt from the cleaned tags. |
 | Verification | `npm test`, package verification, tarball inspection and a clean-profile install of 1.0.4. |

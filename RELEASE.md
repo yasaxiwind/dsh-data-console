@@ -25,7 +25,7 @@ npm run market:build
 ## 1. Checks
 
 ```sh
-npm test                 # syntax + 14 sidecar tests
+npm test                 # syntax + 15 sidecar tests
 npm run verify:package   # manifest, locales, detail docs, icon, exports, files
 npm run release:check    # both of the above
 npm pack --dry-run       # exact file list that would be published
@@ -39,7 +39,7 @@ Review the `npm pack --dry-run` list:
 
 - included: `index.js`, `client.js`, `py/sidecar.py`, `test` **not** included,
   `py/__pycache__` **not** included, `cordis.patch.yml`, `locale/*.json`,
-  `docs/*`, `icon.svg`, `README.md`, `LICENSE`, `CHANGELOG.md`;
+  `docs/*`, `icon.svg`, `README.md`, `README.zh.md`, `LICENSE`, `CHANGELOG.md`;
 - no `browser-screenshots/`, `scratch/`, `market/` or `*.tgz`.
 
 ## 2. Version
@@ -67,7 +67,7 @@ and add `publishConfig.access` (already set to `public`).
 In a clean DSH profile (not the development link):
 
 ```sh
-dsh plugin --profile <profile> add dsh-data-console@1.0.0
+dsh plugin --profile <profile> add dsh-data-console@1.0.5
 ```
 
 or **Settings → Plugins → + Add plugin** in the desktop app and enter the package
@@ -79,14 +79,14 @@ Uninstall the test copy afterwards.
 ```sh
 git init
 git add .
-git commit -m "dsh-data-console 1.0.0"
+git commit -m "dsh-data-console 1.0.5"
 git branch -M main
 git remote add origin git@github.com:yasaxiwind/dsh-data-console.git
 git push -u origin main
-git tag v1.0.0 && git push origin v1.0.0
+git tag v1.0.5 && git push origin v1.0.5
 ```
 
-Create a GitHub Release for `v1.0.0` and attach `dsh-data-console-1.0.0.tgz`
+Create a GitHub Release for `v1.0.5` and attach `dsh-data-console-1.0.5.tgz`
 from step 2. The tag also triggers `.github/workflows/release.yml`, which
 publishes to npm when the `NPM_TOKEN` secret exists.
 
@@ -95,7 +95,7 @@ publishes to npm when the `NPM_TOKEN` secret exists.
 - **Self-hosted DSH index**: `market/index.json` is a format-1 plugin market
   index. Host it at any https URL (raw GitHub, jsDelivr, GitHub Pages) and add it
   under **Plugins → Discover → Index sources**. jsDelivr form:
-  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.0.2/market/index.json`
+  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.0.5/market/index.json`
 - **awesome-dsh-plugin catalog**: open a PR to
   <https://github.com/awesome-dsh-plugin/awesome-dsh-plugin> that adds exactly
   one file, `data/plugins/yasaxiwind__dsh-data-console.yml`:
@@ -105,8 +105,8 @@ publishes to npm when the `NPM_TOKEN` secret exists.
   name: yasaxiwind/dsh-data-console
   category: tools
   description:
-    en: 'Local data console: open CSV/Excel/JSON, profile columns, sort and filter the table, run SQL with joins, draw six chart types and export CSV/XLSX/PNG, with five bounded agent tools.'
-    zh: '本地数据工作台：打开 CSV/Excel/JSON，查看列画像、排序筛选、SQL 多表查询、六种图表与 CSV/XLSX/PNG 导出，并向 agent 提供五个有界工具。'
+    en: 'Local data console: open CSV/Excel/JSON, profile columns, sort and filter the table, run SQL with joins, draw 19 chart types, import Excel selections, and export CSV/XLSX/PNG, with five bounded agent tools.'
+    zh: '本地数据工作台：打开 CSV/Excel/JSON，查看列画像、排序筛选、SQL 多表查询、19 种图表、Excel 选区导入与 CSV/XLSX/PNG 导出，并向 agent 提供五个有界工具。'
   ```
 
   The catalog requires the repository to be at least one day old and to carry the
@@ -120,7 +120,7 @@ publishes to npm when the `NPM_TOKEN` secret exists.
 - `registry.npmmirror.com` mirrors npm automatically; Chinese users can install
   through it without extra work.
 - jsDelivr and unpkg serve the published files for docs and the market index:
-  `https://cdn.jsdelivr.net/npm/dsh-data-console@1.0.0/`.
+  `https://cdn.jsdelivr.net/npm/dsh-data-console@1.0.5/`.
 - A private/team registry (Verdaccio, GitHub Packages, GitLab Package Registry)
   uses the same tarball, e.g. `npm publish --registry https://npm.pkg.github.com`
   after setting the package scope.

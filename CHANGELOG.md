@@ -1,11 +1,39 @@
 # Changelog
 
+## 1.0.5 — 2026-12-11
+
+### Added
+
+- Excel selection import: `POST /api/data-console/selection` accepts a
+  contiguous cell-range snapshot, stores it as a dataset with `origin`
+  metadata, and supports separate datasets or vertical append into a worktable
+  (`multiSelectionMode` setting, default `separate`). Append requires identical
+  column names/order and rejects mismatches with `409 SCHEMA_MISMATCH`.
+- Dataset cards show whether a dataset came from an Excel selection or is a
+  worktable, including the number of sources.
+- Excel-style chart types: area, stacked column, pie, doughnut, radar, bubble,
+  waterfall, Pareto, combo, treemap, sunburst, funnel and stock. The chart tab
+  now exposes 19 types in total.
+- Combo charts put a column series and a line series on separate axes; treemaps
+  group categories into a two-level rectangle layout; sunbursts use two rings;
+  funnels show ordered stages with percentages; stock charts draw OHLC
+  candlesticks.
+- Bubble charts use a third numeric column for point size; pie/doughnut include
+  an aggregated "Other" slice; Pareto adds a cumulative percentage line.
+
+### Fixed
+
+- Selection snapshots no longer appear under Recent; they are pruned on startup
+  and removed when a selection or worktable is closed or replaced.
+- Closing a selection dataset deletes its snapshot; append replaces and removes
+  the previous worktable snapshot.
+
 ## 1.0.4 — 2026-11-27
 
 Privacy and repository hygiene cleanup.
 
 - Replaced historical screenshots that contained a user avatar, nickname,
-  theme/skin artifacts and real CNKI paper data with the synthetic example
+  theme/skin artifacts and personal data with the synthetic example
   screenshots already used by the current README.
 - Removed local Windows profile paths from `VERIFICATION.md`.
 - Rebuilt the npm and GitHub Release artifacts from the cleaned tree.
