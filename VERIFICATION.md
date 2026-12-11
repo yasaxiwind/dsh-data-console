@@ -258,6 +258,11 @@ Date: 2026-12-11 · plugin 1.0.5
 | Sidecar | `npm test` → **15/15** sidecar protocol tests. |
 | Package | `npm run verify:package` → **72 checks passed**; client/host/Python syntax checks pass. |
 | Privacy | README screenshots were cropped/redacted to remove the local path placeholder; the design-only Figure Studio note was moved outside the plugin; no token, dataset, cache or scratch files are tracked. |
+| npm publish | `dsh-data-console@1.0.5` published; registry `latest = 1.0.5`; 24 files, 261,414 bytes, SHA-1 `2dcb4ae5d739238388d02488ff7904e354906918`. |
+| GitHub Release | [v1.0.5](https://github.com/yasaxiwind/dsh-data-console/releases/tag/v1.0.5) with `dsh-data-console-1.0.5.tgz`; downloaded asset SHA-1 matches the npm tarball. |
+| CI / Release | `CI` and `Release` workflows both completed successfully for `v1.0.5`; the Release workflow saw the version already on npm and skipped a duplicate publish. |
+| Clean install | Fresh profile installed `dsh-data-console@1.0.5` from npm; panel opened, 4 tabs rendered, 19 chart options present, no page errors. |
+| Mirror | `registry.npmmirror.com/dsh-data-console/latest` reports `1.0.5` after a sync request. |
 
 ## M11 (1.0.4) — privacy cleanup
 
