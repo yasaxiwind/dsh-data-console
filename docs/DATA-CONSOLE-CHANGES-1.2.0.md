@@ -125,7 +125,7 @@ Excel 编辑器同步升级到 0.5.0；数据台自身版本为 1.2.0。
 
 - `node --check index.js && node --check client.js`
 - `node scripts/run-sidecar-tests.mjs`：21 个 Python 协议测试通过（含 `range`/`table`/`join` 保留列）。
-- `node test/routes-smoke.mjs`：24 条断言通过（含多块导入、工作集重命名/移动/映射追加/移除、连接、快照清理）。
+- `node test/routes-smoke.mjs`：25 条断言通过（含多块导入、工作集重命名/移动/映射追加/移除、连接、从连接结果映射追加、快照清理）。
 - 真实 GUI 手工验证：多段选区、独立发送、工作集管理、列映射、Join、刷新来源。
 
 ## 9. 发布准备

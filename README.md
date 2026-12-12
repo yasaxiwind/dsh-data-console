@@ -145,7 +145,7 @@ Tool output is bounded on purpose: the model gets a compact summary, not a full 
 ## Tests
 
 - `npm test` — JavaScript syntax checks and the Python sidecar suite (21 protocol tests: open/profile/preview/filter/query/multi-table/read-only/charts/export/truncation/GB18030/reopen/stock/selection/range/table/join, scientific figures and reproduction bundles).
-- `npm run test:routes` — exercises `open`/dedupe/`meta`/`preview`/filter/`query`/`settings`/selection import/append/schema mismatch/multi-block/worktable manager/join/snapshot cleanup/`close` against a running Host (24 assertions in the current suite); skips cleanly when the Host is unreachable or no browser-session credentials exist. Set `DSH_WEB_URL` to target another port. Close other GUI tabs of the same Host first: DSH keeps one browser session per authority, and a live tab can invalidate a minted cookie mid-run.
+- `npm run test:routes` — exercises `open`/dedupe/`meta`/`preview`/filter/`query`/`settings`/selection import/append/schema mismatch/multi-block/worktable manager/join/snapshot cleanup/`close` against a running Host (25 assertions in the current suite); skips cleanly when the Host is unreachable or no browser-session credentials exist. Set `DSH_WEB_URL` to target another port. Close other GUI tabs of the same Host first: DSH keeps one browser session per authority, and a live tab can invalidate a minted cookie mid-run.
 - `npm run verify:package` — checks the publishable manifest, locales, detail documents, icon, exports and file list.
 - `npm run market:build` — regenerates `market/index.json` (format-1 plugin market index).
 

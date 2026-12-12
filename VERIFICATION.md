@@ -255,7 +255,7 @@ Date: 2026-12-12 · plugin 1.2.0 (prepared locally, not published)
 | Join | New `POST /api/data-console/join`: inner/left/outer pandas merge on chosen keys, optional keep-column subset, derived dataset with both sources in `origin`. |
 | Refresh | New `POST /api/data-console/refresh`: selection/worktable ranges re-read from the workbook (`a1` + `header` metadata); file datasets reopened from disk. Dataset cards mark a newer source as `origin.stale`. |
 | Sidecar | New `table`, `range` and `join` operations; join supports a `columns` subset. |
-| Tests | `npm test` → **21/21** sidecar protocol tests. `node test/routes-smoke.mjs` → **24/24** assertions (multi-block, worktable rename/move/mapped append/remove, join, cleanup). |
+| Tests | `npm test` → **21/21** sidecar protocol tests. `node test/routes-smoke.mjs` → **25/25** assertions (multi-block, worktable rename/move/mapped append/remove, join, mapped append from a join, cleanup). |
 | UI checks | Real Web GUI: two Ctrl-selected blocks sent separately (two datasets); worktable source list/mapping/remove; join dialog created a derived dataset; refresh source produced a new snapshot; source-stale label shown when applicable. |
 | Package | `npm run verify:package` → **passed** (all metadata checks); final tarball SHA-256/size are recorded in the external `release/CHECKSUMS.txt` so the packaged record does not invalidate its own hash. |
 | Publication | Not published; version 1.2.0 prepared for explicit release approval. No npm token was used. |

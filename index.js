@@ -944,7 +944,7 @@ export function apply(ctx, config) {
     await ensureDatasetLive(right)
     mkdirSync(SELECTION_DIR, { recursive: true })
     const stamp = `${Date.now()}-${createHash('sha1').update(`${left.id}:${right.id}:${leftKey}:${rightKey}:${how}`).digest('hex').slice(0, 10)}`
-    const path = join(SELECTION_DIR, `join-${stamp}.json`)
+    const path = join(SELECTION_DIR, `join-${stamp}.csv`)
     let result
     try {
       result = await sidecar.call('join', {
@@ -1042,12 +1042,13 @@ export function apply(ctx, config) {
 
   /**
    * Read columns and rows from one open dataset.
-   * Selection/join snapshots are read directly; other files go through the sidecar.
+   * Selection snapshots are read directly; other files (including the CSV
+   * snapshot of a join) go through the sidecar.
    * @param {object} record - dataset record.
    * @returns {Promise<{columns: string[], rows: any[][]}>} table data.
    */
   async function tableOfDataset(record) {
-    if (record.path.startsWith(SELECTION_DIR) && Array.isArray(record.origin?.columns)) {
+    if (record.origin?.kind === 'selection' && record.path.startsWith(SELECTION_DIR) && Array.isArray(record.origin?.columns)) {
       const records = JSON.parse(readFileSync(record.path, 'utf8'))
       if (!Array.isArray(records)) throw selectionFailure('INVALID_DATASET', 'the snapshot is not an array')
       const columns = record.origin.columns.map(String)
@@ -1056,7 +1057,11 @@ export function apply(ctx, config) {
         rows: records.map(item => columns.map(column => (item !== null && typeof item === 'object' ? item[column] ?? null : null))),
       }
     }
+    await ensureDatasetLive(record)
     const table = await sidecar.call('table', { dataset: record.id, limit: 200_000 }, 180_000)
+    if (table.truncated === true) {
+      throw selectionFailure('WORKTABLE_LIMIT', 'the source dataset exceeds the 200,000-row worktable limit')
+    }
     return { columns: table.columns.map(String), rows: table.rows }
   }
 
@@ -1246,12 +1251,18 @@ export function apply(ctx, config) {
     const rows = []
     const nextSources = []
     for (const source of sources) {
-      const result = await sidecar.call('range', {
-        path: source.path,
-        sheet: source.sheet,
-        a1: source.a1,
-        header: source.header === true,
-      }, 180_000)
+      let result
+      try {
+        result = await sidecar.call('range', {
+          path: source.path,
+          sheet: source.sheet,
+          a1: source.a1,
+          header: source.header === true,
+        }, 180_000)
+      } catch (error) {
+        throw selectionFailure('REFRESH_UNAVAILABLE',
+          `the source range could not be read: ${error instanceof Error ? error.message : String(error)}`)
+      }
       const sourceRows = Array.isArray(result.rows) ? result.rows : []
       for (const row of sourceRows) {
         if (!Array.isArray(row) || row.length !== columns.length) {

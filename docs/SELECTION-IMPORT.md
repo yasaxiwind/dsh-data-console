@@ -106,7 +106,7 @@ Excel 发送面板读取该值作为默认值，并允许单次覆盖。持久�
 - 独立数据集：`worktable: false`，通常一个来源。
 - 工作集：`worktable: true`，`sources` 保留每个来源及其 `rowCount`。
 - `origin.stale` 由 Host 在源文件 mtime 晚于快照时动态添加；数据集列表显示“来源已更新”。
-- 关闭数据集会删除对应 `selection-*.json` / `join-*.json` 快照。
+- 关闭数据集会删除对应 `selection-*.json` / `join-*.csv` 快照。
 
 ## 4. 工作集管理
 
@@ -172,7 +172,7 @@ Excel 发送面板读取该值作为默认值，并允许单次覆盖。持久�
 
 - `how`: `inner` / `left` / `outer`；
 - `columns` 可选；省略则保留合并后的全部列；
-- 结果写入 `join-*.json`，`origin.kind = "join"`，保留左右数据集名称/键/方式；
+- 结果写入 `join-*.csv`，`origin.kind = "join"`，保留左右数据集名称/键/方式；
 - 结果最多 200,000 行；连接数据集不能从单一来源刷新。
 
 ## 6. 刷新来源

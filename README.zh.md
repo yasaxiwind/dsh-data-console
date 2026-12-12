@@ -120,7 +120,7 @@ dsh plugin --profile <profile> add ./dsh-data-console-1.2.0.tgz
 ## 测试
 
 - `npm test` — JavaScript 语法检查和 Python sidecar 测试（21 个协议测试：打开/画像/预览/筛选/查询/多表/只读/图表/导出/截断/GB18030/重开/股价/选区/范围/表格/连接、科研绘图和复现包）。
-- `npm run test:routes` — 对运行中的 Host 测试 `open`/去重/`meta`/`preview`/筛选/`query`/`settings`/选区导入/追加/列不匹配/多块/工作集管理/连接/快照清理/`close`（当前 24 条断言）；Host 不可达或没有浏览器会话凭据时会跳过。可用 `DSH_WEB_URL` 指定其他端口。运行前先关闭同一 Host 的其他 GUI 标签页：DSH 每个 authority 只保留一个浏览器会话，活跃标签页可能让新签发的 cookie 失效。
+- `npm run test:routes` — 对运行中的 Host 测试 `open`/去重/`meta`/`preview`/筛选/`query`/`settings`/选区导入/追加/列不匹配/多块/工作集管理/连接/快照清理/`close`（当前 25 条断言）；Host 不可达或没有浏览器会话凭据时会跳过。可用 `DSH_WEB_URL` 指定其他端口。运行前先关闭同一 Host 的其他 GUI 标签页：DSH 每个 authority 只保留一个浏览器会话，活跃标签页可能让新签发的 cookie 失效。
 - `npm run verify:package` — 检查发布清单、locale、详情文档、图标、exports 和文件列表。
 - `npm run market:build` — 重新生成 `market/index.json`（format-1 插件市场索引）。
 

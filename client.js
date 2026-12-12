@@ -2659,9 +2659,8 @@ const MAX_UPLOAD_MB = 100
           }),
         })
         await refreshMeta()
-        store.set(current => ({ ...current, selectedId: body.dataset.id }))
+        selectDataset(body.dataset.id)
         await loadWorktable(body.dataset.id)
-        await loadProfile(body.dataset.id)
       } catch (error) {
         setWorkspace({ error: error.message })
       }
@@ -2703,9 +2702,8 @@ const MAX_UPLOAD_MB = 100
           }),
         })
         await refreshMeta()
-        store.set(current => ({ ...current, selectedId: body.dataset.id }))
+        selectDataset(body.dataset.id)
         await loadWorktable(body.dataset.id)
-        await loadProfile(body.dataset.id)
       } catch (error) {
         setWorkspace({ loading: false, error: error.message })
       }
@@ -2724,12 +2722,9 @@ const MAX_UPLOAD_MB = 100
           body: JSON.stringify({ dataset: state.selectedId, sessionId: state.sessionId }),
         })
         await refreshMeta()
-        store.set(current => ({
-          ...current,
-          selectedId: body.dataset.id,
-          status: { key: 'refreshed' },
-        }))
-        await loadProfile(body.dataset.id)
+        selectDataset(body.dataset.id)
+        setWorkspace({ open: false, worktableId: null, error: null })
+        store.set(current => ({ ...current, status: { key: 'refreshed' } }))
       } catch (error) {
         store.set(current => ({ ...current, status: error.message }))
       }
@@ -2797,8 +2792,8 @@ const MAX_UPLOAD_MB = 100
           }),
         })
         await refreshMeta()
-        store.set(current => ({ ...current, selectedId: body.dataset.id, workspace: { ...current.workspace, open: false, loading: false } }))
-        await loadProfile(body.dataset.id)
+        selectDataset(body.dataset.id)
+        setWorkspace({ open: false, loading: false })
       } catch (error) {
         setWorkspace({ loading: false, error: error.message })
       }
@@ -5031,7 +5026,11 @@ const MAX_UPLOAD_MB = 100
                 workspace: state.workspace,
                 datasets: state.datasets,
                 t,
-                onTab: tab => setWorkspace({ tab, error: null }),
+                onTab: tab => {
+                  setWorkspace({ tab, error: null })
+                  if (tab === 'join') void openJoinManager()
+                  else void openWorktableManager()
+                },
                 onClose: () => setWorkspace({ open: false, error: null }),
                 onName: name => setWorkspace({ name }),
                 onRename: () => { void renameWorktable() },

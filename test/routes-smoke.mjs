@@ -252,6 +252,14 @@ try {
   check('join creates a dataset', joined.dataset.rows === 2 && joined.dataset.origin?.kind === 'join',
     `${joined.dataset.rows} rows`)
 
+  const joinedMapped = await call('POST', '/api/data-console/worktable', {
+    dataset: removedSource.dataset.id, action: 'append-mapped', sourceId: joined.dataset.id,
+    mapping: { a: 'a', b: 'b' }, sessionId: 'smoke-selection',
+  })
+  selectionIds.push(joinedMapped.dataset.id)
+  check('mapped append accepts a join source', joinedMapped.dataset.rows === 5
+    && joinedMapped.dataset.origin.sources.length === 3, `${joinedMapped.dataset.rows} rows`)
+
   for (const id of selectionIds) {
     await call('POST', '/api/data-console/close', { dataset: id, sessionId: 'smoke-selection' }).catch(() => {})
   }

@@ -2227,19 +2227,25 @@ def handle(request: dict) -> dict:
             raise ValueError("openpyxl is required to refresh a range") from error
         workbook = load_workbook(path, read_only=True, data_only=True)
         try:
+            if isinstance(sheet, str) and sheet and sheet not in workbook.sheetnames:
+                raise ValueError(f"sheet not found: {sheet}")
             worksheet = workbook[sheet] if isinstance(sheet, str) and sheet in workbook.sheetnames else workbook.worksheets[0]
             first_col = column_index(match.group(1))
             first_row = int(match.group(2))
             last_col = column_index(match.group(3))
             last_row = int(match.group(4))
+            if first_row < 1 or last_row < first_row or first_col < 1 or last_col < first_col:
+                raise ValueError("a1 range is invalid")
             rows = []
             for row in worksheet.iter_rows(min_row=first_row, max_row=last_row, min_col=first_col, max_col=last_col, values_only=True):
                 rows.append([_json_cell(value) for value in row])
         finally:
             workbook.close()
+        if len(rows) > 200_000:
+            raise ValueError("range exceeds 200,000 rows")
         if request.get("header") is True and rows:
             rows = rows[1:]
-        return {"rows": rows, "truncated": len(rows) > 200_000}
+        return {"rows": rows, "truncated": False}
     if op == "table":
         dataset = DATASETS.get(request.get("dataset"))
         if dataset is None:
@@ -2285,14 +2291,13 @@ def handle(request: dict) -> dict:
             if missing:
                 raise ValueError(f"join result has no columns: {', '.join(missing)}")
             merged = merged[keep]
-        truncated = len(merged) > 200_000
-        if truncated:
-            merged = merged.iloc[:200_000].copy()
-        merged.to_json(path, orient="records", force_ascii=False)
+        if len(merged) > 200_000:
+            raise ValueError("join result exceeds 200,000 rows")
+        merged.to_csv(path, index=False)
         return {
             "columns": [str(column) for column in merged.columns],
             "rows": int(len(merged)),
-            "truncated": truncated,
+            "truncated": False,
             "leftKey": left_key,
             "rightKey": right_key,
             "how": how,

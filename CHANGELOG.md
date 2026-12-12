@@ -36,8 +36,19 @@
 - `publicDataset()` now adds `origin.stale` when a recorded source file is newer
   than the snapshot; the dataset list shows “来源已更新”.
 - Worktable snapshots retain per-source `rowCount`, `a1` and `header` metadata.
-- Route smoke coverage grew from 14 to 24 assertions; the Python sidecar suite
+- Route smoke coverage grew from 14 to 25 assertions; the Python sidecar suite
   from 20 to 21 tests (range, table, join, column subset).
+
+### Fixed
+
+- Join results are stored as CSV snapshots, so an empty join still keeps its
+  result columns; mapped appends can also read a join source after the CSV
+  change.
+- The worktable and join tabs initialize their selectors when switched, and
+  refresh/replacement actions reset stale table/figure state instead of
+  leaving the previous dataset visible.
+- Source-range refresh validates the requested sheet, rejects ranges above the
+  200,000-row limit, and reports unreadable ranges as `REFRESH_UNAVAILABLE`.
 
 ### Limitations
 

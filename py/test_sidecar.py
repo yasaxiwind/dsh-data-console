@@ -370,7 +370,7 @@ class SidecarTests(unittest.TestCase):
         right.to_csv(right_path, index=False)
         left_id = self.open("join-left.csv")["dataset"]["id"]
         right_id = self.open("join-right.csv")["dataset"]["id"]
-        target = self.dir / "joined.json"
+        target = self.dir / "joined.csv"
         joined = self.side.ok("join", left=left_id, right=right_id, leftKey="key", rightKey="key",
                               how="left", path=str(target), columns=["key", "left"])
         self.assertEqual(joined["rows"], 2)
