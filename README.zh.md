@@ -41,7 +41,7 @@ dsh plugin --profile <profile> add dsh-data-console
 ### 从 tarball 安装
 
 ```sh
-dsh plugin --profile <profile> add ./dsh-data-console-1.1.0.tgz
+dsh plugin --profile <profile> add ./dsh-data-console-1.2.0.tgz
 ```
 
 ### 从本目录安装（开发）

@@ -49,7 +49,7 @@ rather than through a separate CLI profile. Restart if the Host asks for it.
 ### From a tarball
 
 ```sh
-dsh plugin --profile <profile> add ./dsh-data-console-1.1.0.tgz
+dsh plugin --profile <profile> add ./dsh-data-console-1.2.0.tgz
 ```
 
 ### From this folder (development)
