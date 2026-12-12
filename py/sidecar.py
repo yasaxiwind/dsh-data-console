@@ -1125,6 +1125,20 @@ PRESET_WIDTH_MM = {
     "ieee-double": 180.0,
 }
 
+PRESET_MAX_HEIGHT_MM = {
+    "nature-single": 170.0,
+    "nature-double": 170.0,
+    "nature-120": 170.0,
+}
+
+
+def _height_qa(height_mm, preset):
+    limit = PRESET_MAX_HEIGHT_MM.get(str(preset or ""))
+    severity = "ok"
+    if limit is not None and height_mm > limit:
+        severity = "warn"
+    return {"heightLimitMm": limit, "heightSeverity": severity}
+
 
 def _printed_size_qa(font_size, width_mm, preset):
     """Estimate effective printed font size when scaled to the preset width."""
@@ -1165,12 +1179,27 @@ def _colorblind_qa():
             distance = sum((colors[left][index] - colors[right][index]) ** 2 for index in range(3)) ** 0.5
             if distance < 0.16:
                 risks.append({"from": palette[left], "to": palette[right], "distance": round(distance, 3)})
+    luminance = []
+    for value in palette:
+        r, g, b = _hex_rgb(value)
+        luminance.append((0.2126 * r + 0.7152 * g + 0.0722 * b, value))
+    grayscale_risks = []
+    for left in range(len(luminance)):
+        for right in range(left + 1, len(luminance)):
+            distance = abs(luminance[left][0] - luminance[right][0])
+            if distance < 0.12:
+                grayscale_risks.append({
+                    "from": luminance[left][1],
+                    "to": luminance[right][1],
+                    "distance": round(distance, 3),
+                })
     return {
         "checked": True,
         "cvd": "deuteranopia",
         "palette": palette,
         "riskPairs": risks,
-        "status": "warn" if risks else "ok",
+        "grayscaleRiskPairs": grayscale_risks,
+        "status": "warn" if risks or grayscale_risks else "ok",
     }
 
 
@@ -1984,13 +2013,18 @@ def figure_document_of(dataset: Dataset, spec: dict, out_path: str | None = None
     else:
         fig.tight_layout(pad=0.45)
     printed_qa = _printed_size_qa(font_size, width_mm, spec.get("preset"))
+    height_qa = _height_qa(height_mm, spec.get("preset"))
     if printed_qa["printedSeverity"] == "warn":
         warnings.append(f"printed font is {printed_qa['printedPt']} pt; check the journal minimum")
     elif printed_qa["printedSeverity"] == "error":
         warnings.append(f"printed font is {printed_qa['printedPt']} pt; below the 5 pt floor")
+    if height_qa["heightSeverity"] == "warn":
+        warnings.append(f"height {height_mm:g} mm exceeds the journal limit of {height_qa['heightLimitMm']:g} mm")
     colorblind_qa = _colorblind_qa()
     if colorblind_qa["riskPairs"]:
         warnings.append("palette preflight found similar colors under deuteranopia")
+    if colorblind_qa["grayscaleRiskPairs"]:
+        warnings.append("palette preflight found similar grayscale luminances")
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     figure_box = fig.bbox
@@ -2066,6 +2100,8 @@ def figure_document_of(dataset: Dataset, spec: dict, out_path: str | None = None
         "printedPt": printed_qa["printedPt"],
         "printedSeverity": printed_qa["printedSeverity"],
         "printedTargetMm": printed_qa["printedTargetMm"],
+        "heightLimitMm": height_qa["heightLimitMm"],
+        "heightSeverity": height_qa["heightSeverity"],
         "colorblind": colorblind_qa,
         "layout": layout,
         "aligned": aligned,
@@ -2183,7 +2219,9 @@ if __name__ == "__main__":
             "- `QA.md` — generated after running the bundle\n\n"
             "Run with:\n\n"
             "```bash\npython figure.py\n```\n\n"
-            "Outputs: `figure.svg`, `figure.pdf`, `figure.png`, `QA.md`.\n"
+            "Outputs: `figure.svg`, `figure.pdf`, `figure.png`, `QA.md`; for a\n"
+            "supported one-panel bar/line/scatter figure it also writes `figure.tex`\n"
+            "and `figure-data.csv` (limited PGFPlots, no error bars/significance).\n"
             "Requires pandas, numpy and matplotlib.\n"
         )
     return {

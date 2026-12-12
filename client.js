@@ -148,6 +148,7 @@ const MAX_UPLOAD_MB = 100
       figureQA: '{n} 个 panel · 标签 {labels}',
       figureQAStatus: '对齐 {aligned} · 共享图例 {legend} · 越界文字 {clipped} · 重叠 {collisions} · 刻度重叠 {ticks}',
       figureQaPrinted: '印刷字号 {pt} pt',
+      figureQaHeight: '高度 {height} mm · 上限 {limit} mm',
       figureQaColorblind: '色盲预检 {status}',
       figureQaPdf: 'PDF 位图 {images} · 嵌入字体 {fonts}',
       figureNatureSingle: 'Nature 单栏 89 mm',
@@ -430,6 +431,7 @@ const MAX_UPLOAD_MB = 100
       figureQA: '{n} panel(s) · labels {labels}',
       figureQAStatus: 'Aligned {aligned} · shared legend {legend} · clipped text {clipped} · overlaps {collisions} · tick overlaps {ticks}',
       figureQaPrinted: 'Printed font {pt} pt',
+      figureQaHeight: 'Height {height} mm · limit {limit} mm',
       figureQaColorblind: 'Color-blind preflight {status}',
       figureQaPdf: 'PDF images {images} · embedded fonts {fonts}',
       figureNatureSingle: 'Nature single 89 mm',
@@ -1523,7 +1525,8 @@ const MAX_UPLOAD_MB = 100
         `- Size: ${data.widthMm} × ${data.heightMm} mm`,
         `- Font: ${state.figure.spec.fontSize} pt`,
         `- Printed font: ${qa.printedPt ?? state.figure.spec.fontSize} pt (${qa.printedSeverity ?? 'unknown'})`,
-        `- Color-blind preflight: ${qa.colorblind?.status ?? 'not checked'}${qa.colorblind?.riskPairs?.length ? ` (${qa.colorblind.riskPairs.length} risky pairs)` : ''}`,
+        `- Height limit: ${qa.heightLimitMm ?? 'none'} mm (${qa.heightSeverity ?? 'unknown'})`,
+        `- Color-blind preflight: ${qa.colorblind?.status ?? 'not checked'}${qa.colorblind?.riskPairs?.length ? ` (${qa.colorblind.riskPairs.length} CVD risky pairs)` : ''}${qa.colorblind?.grayscaleRiskPairs?.length ? ` (${qa.colorblind.grayscaleRiskPairs.length} grayscale risky pairs)` : ''}`,
         ...(qa.pdfImages !== undefined ? [`- PDF raster objects: ${qa.pdfImages}; embedded font files: ${qa.pdfEmbeddedFonts ?? 0}`] : []),
         `- Bitmap dpi: ${state.figure.spec.dpi ?? 600}`,
         `- Panels: ${qa.panelCount} (${(qa.labels ?? []).join('/')})`,
@@ -4278,6 +4281,9 @@ const MAX_UPLOAD_MB = 100
             })) : null,
             data !== null && data.stats?.qa && data.stats.qa.printedPt !== undefined
               ? h('div', null, t('figureQaPrinted', { pt: data.stats.qa.printedPt }))
+              : null,
+            data !== null && data.stats?.qa?.heightLimitMm !== null && data.stats?.qa?.heightLimitMm !== undefined
+              ? h('div', null, t('figureQaHeight', { height: data.stats.qa.heightMm, limit: data.stats.qa.heightLimitMm }))
               : null,
             data !== null && data.stats?.qa?.colorblind?.checked
               ? h('div', null, t('figureQaColorblind', { status: data.stats.qa.colorblind.status ?? '—' }))

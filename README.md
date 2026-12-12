@@ -16,7 +16,7 @@ The console can manage those sources, map columns, join datasets and refresh a
 selection from the workbook. See [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)
 for the API, metadata and schema rules.
 
-Current published release: **1.1.1**. The 1.2.0 feature work is in this checkout and is not published yet.
+Current release: **1.2.0**.
 
 ![Data console: a dataset list, column profile cards, a sortable table and a bar chart](docs/preview.svg)
 
@@ -48,7 +48,7 @@ rather than through a separate CLI profile. Restart if the Host asks for it.
 ### From a tarball
 
 ```sh
-dsh plugin --profile <profile> add ./dsh-data-console-1.1.1.tgz
+dsh plugin --profile <profile> add ./dsh-data-console-1.2.0.tgz
 ```
 
 ### From this folder (development)
@@ -89,7 +89,7 @@ the bundled Python runtime.
   - **SQL** — query the loaded table as `data` in an in-memory SQLite database; every other open dataset is available by its id (`ds2`, `ds3`, …) so tables can be joined; results are paged in the panel.
   - **Table filter** — type a SQL `WHERE` expression (`value > 50 and channel = 'A1'`), apply it to the table, sort inside the filtered rows and clear it again.
   - **Charts** — line, area, column, stacked column, combo, pie, doughnut, scatter, bubble, radar, histogram, box, heatmap, waterfall, Pareto, treemap, sunburst, funnel and stock (19 types), computed by the Python sidecar and drawn as SVG (no matplotlib); export the chart as CSV or a 2× PNG.
-  - **Figure Studio** — publication-oriented single- or multi-panel figures: grouped bars with error bars, trend lines, scatter/regression, box plots, heatmaps, volcano plots, ROC, forest plots and Kaplan-Meier curves. It supports journal width presets (Nature, Science, Cell, IEEE), SD/SEM/95% CI, raw-point overlays, shared legend/axes, panel labels, optional significance brackets (manual or permutation-based with Bonferroni/Holm/BH correction), a pre-submission QA checklist, SVG/PDF/PNG/TIFF export, source-data CSV, saved figure specs and a self-contained Python reproduction bundle. QA now reports effective printed font size, a deuteranopia palette preflight, PDF raster-object/font-embedding checks and SVG editable-text counts. A limited PGFPlots export writes a `.tex` file plus its data CSV for one bar/line/scatter panel; error bars and significance are not included. Figure Studio requires matplotlib as an optional dependency; the rest of the console does not.
+  - **Figure Studio** — publication-oriented single- or multi-panel figures: grouped bars with error bars, trend lines, scatter/regression, box plots, heatmaps, volcano plots, ROC, forest plots and Kaplan-Meier curves. It supports journal width presets (Nature, Science, Cell, IEEE), SD/SEM/95% CI, raw-point overlays, shared legend/axes, panel labels, optional significance brackets (manual or permutation-based with Bonferroni/Holm/BH correction), a pre-submission QA checklist, SVG/PDF/PNG/TIFF export, source-data CSV, saved figure specs and a self-contained Python reproduction bundle. QA now reports effective printed font size, a deuteranopia and grayscale palette preflight, PDF raster-object/font-embedding checks, SVG editable-text counts, and Nature's 170 mm height limit. A limited PGFPlots export writes a `.tex` file plus its data CSV for one bar/line/scatter panel; error bars and significance are not included, and the reproduction bundle also emits this source when the panel shape is supported. Figure Studio requires matplotlib as an optional dependency; the rest of the console does not.
   - **Export** — the whole table or a query result as CSV (UTF-8 with BOM) or XLSX.
   - **Sessions** — a dataset opened by a session is listed first for it and tagged *other session* elsewhere; with several datasets open, a tool without an explicit id picks the session's own.
   - **Restore & recent** — the datasets open at shutdown (up to 8) are reopened in the background on the next start, and the last 20 opened files appear under *Recent* in the sidebar (one click to reopen, clearable). Bookkeeping lives in `$DSH_HOME/data-console/datasets.json`; internal selection snapshots are not listed under Recent.
@@ -161,9 +161,9 @@ See [RELEASE.md](RELEASE.md) for the npm, GitHub, plugin-market and catalog step
 
 - **npm** — `dsh-data-console` on the public registry (and automatically on the npmmirror mirror for Chinese networks). Install with the commands above.
 - **DSH plugin market index** — [`market/index.json`](market/index.json) is a format-1 index. Host it on any https URL (for example raw GitHub, jsDelivr or GitHub Pages) and add it in **Plugins → Discover → Index sources**:
-  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.1.1/market/index.json`.
+  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.2.0/market/index.json`.
 - **awesome-dsh-plugin catalog** — the curated catalog behind the [dsh-market](https://dshmarket.com) app and [awesome-dsh-plugin.com](https://awesome-dsh-plugin.com); listing there makes the plugin discoverable in the community market.
-- **GitHub Release tarball** — `dsh-data-console-1.1.1.tgz` attached to the `v1.1.1` release, installable with `dsh plugin add ./…tgz`.
+- **GitHub Release tarball** — `dsh-data-console-1.2.0.tgz` attached to the `v1.2.0` release, installable with `dsh plugin add ./…tgz`.
 
 See [RELEASE.md](RELEASE.md) for the exact publish steps.
 

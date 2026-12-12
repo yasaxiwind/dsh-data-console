@@ -12,7 +12,7 @@
 
 配套的 **`dsh-excel-limited-editor`** XLSX 编辑器可以把一块或多块选区发送到数据工作台，作为独立数据集或工作集来源。数据台可以管理来源、映射列、连接数据集，并从工作簿刷新选区。接口、元数据和列规则见 [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)。
 
-当前已发布版本：**1.1.1**。1.2.0 的功能改动在本目录准备中，尚未发布。
+当前版本：**1.2.0**。
 
 ![数据工作台：数据集列表、列画像、可排序表格和柱状图](docs/preview.svg)
 
@@ -41,7 +41,7 @@ dsh plugin --profile <profile> add dsh-data-console
 ### 从 tarball 安装
 
 ```sh
-dsh plugin --profile <profile> add ./dsh-data-console-1.1.1.tgz
+dsh plugin --profile <profile> add ./dsh-data-console-1.2.0.tgz
 ```
 
 ### 从本目录安装（开发）
@@ -65,7 +65,7 @@ dsh plugin --profile <profile> add ./dsh-data-console-1.1.1.tgz
   - **SQL** — 已加载的表在内存 SQLite 中名为 `data`；其他打开的数据集按 id（`ds2`、`ds3`…）可用，因此可以 JOIN。结果在面板内分页。
   - **表格筛选** — 输入 SQL `WHERE` 表达式（例如 `value > 50 and channel = 'A1'`），应用到表格；筛选结果内仍可排序，也可清除。
   - **图表** — 折线、面积、柱状、堆积柱、组合、饼图、环形、散点、气泡、雷达、直方图、箱线、热力、瀑布、帕累托、树状、旭日、漏斗和股价（共 19 种）。由 Python sidecar 计算，Client 用 SVG 绘制（不依赖 matplotlib）；可导出 CSV 或 2 倍 PNG。
-  - **科研绘图（Figure Studio）** — 论文级单图/多面板：分组柱 + 误差条、趋势线、散点/回归、箱线、热图、火山图、ROC、森林图和 Kaplan-Meier 生存曲线。支持 Nature/Science/Cell/IEEE 期刊宽度预设、SD/SEM/95% CI、原始点、共享图例/坐标轴、panel 标签、手动或置换检验显著性（Bonferroni/Holm/BH 校正）、投稿前 QA 清单、SVG/PDF/PNG/TIFF 导出、source data CSV、figure spec 保存/载入和独立 Python 复现包。QA 会报告印刷字号、色盲预检、PDF 位图/字体嵌入和 SVG 可编辑文字；PGFPlots 导出支持单 panel 的 bar/line/scatter，生成 `.tex` 和数据 CSV，不含误差条或显著性括号。Figure Studio 需要可选的 matplotlib；其余功能不依赖它。
+  - **科研绘图（Figure Studio）** — 论文级单图/多面板：分组柱 + 误差条、趋势线、散点/回归、箱线、热图、火山图、ROC、森林图和 Kaplan-Meier 生存曲线。支持 Nature/Science/Cell/IEEE 期刊宽度预设、SD/SEM/95% CI、原始点、共享图例/坐标轴、panel 标签、手动或置换检验显著性（Bonferroni/Holm/BH 校正）、投稿前 QA 清单、SVG/PDF/PNG/TIFF 导出、source data CSV、figure spec 保存/载入和独立 Python 复现包。QA 会报告印刷字号、红绿色盲与灰度预检、PDF 位图/字体嵌入、SVG 可编辑文字和 Nature 170 mm 高度上限；PGFPlots 导出支持单 panel 的 bar/line/scatter，生成 `.tex` 和数据 CSV，不含误差条或显著性括号；面板形状受支持时复现包也会生成该 PGF 源文件。Figure Studio 需要可选的 matplotlib；其余功能不依赖它。
   - **导出** — 整张表或 SQL 查询结果导出为 CSV（UTF-8 带 BOM）或 XLSX。
   - **会话** — 某个会话打开的数据集在该会话中排在最前；在其他会话中标记为 **其他会话**。同时打开多个数据集时，未显式指定 id 的工具会优先选择当前会话的数据集。
   - **恢复与最近打开** — 关闭时打开的数据集（最多 8 个）会在下次启动时后台恢复；最近打开的 20 个文件列在侧栏，可一键重开、可清空。记录保存在 `$DSH_HOME/data-console/datasets.json`；内部选区快照不会出现在「最近打开」。
@@ -137,9 +137,9 @@ npm、GitHub、插件市场和目录的步骤见 [RELEASE.md](RELEASE.md)。变�
 
 - **npm** — 公共 registry 上的 `dsh-data-console`（中文网络会自动走 npmmirror 镜像），用上面的命令安装。
 - **DSH 插件市场索引** — [`market/index.json`](market/index.json) 是 format-1 索引。可托管在任意 https 地址（raw GitHub、jsDelivr 或 GitHub Pages），然后在 **插件 → 发现 → Index sources** 添加：
-  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.1.1/market/index.json`。
+  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.2.0/market/index.json`。
 - **awesome-dsh-plugin 目录** — [dsh-market](https://dshmarket.com) 和 [awesome-dsh-plugin.com](https://awesome-dsh-plugin.com) 使用的社区目录；收录后更容易在市场中被发现。
-- **GitHub Release tarball** — `dsh-data-console-1.1.1.tgz`，附在 `v1.1.1` Release 上，可用 `dsh plugin add ./…tgz` 安装。
+- **GitHub Release tarball** — `dsh-data-console-1.2.0.tgz`，附在 `v1.2.0` Release 上，可用 `dsh plugin add ./…tgz` 安装。
 
 具体发布步骤见 [RELEASE.md](RELEASE.md)。
 

@@ -1,6 +1,6 @@
 # Data console — M1 verification
 
-> Current published release: 1.1.1 (2026-12-12); 1.2.0 is prepared locally. See M15.
+> Current release: 1.2.0 (2026-12-12, prepared locally, not published); see M15.
 
 Date: 2026-11-24 · DSH 0.2.2-rc.5 (Desktop profile) · plugin 1.0.4
 
@@ -251,12 +251,12 @@ Date: 2026-12-12 · plugin 1.2.0 (local, not published)
 | Item | Result |
 |---|---|
 | Agent tools | `data_figure` rendered an SVG from an agent prompt and returned a bounded QA summary; `data_figure_script` exported a bundle and `validate=true` returned PASS. |
-| Printed size | QA reports effective printed point size and severity; Science preset corrected to 57 mm, with Nature 120, Cell single/double and IEEE single added. |
-| Color-blind | Deuteranopia palette preflight added to QA; current fixed palette reports no risk pairs. |
+| Printed size | QA reports effective printed point size and severity; Science preset corrected to 57 mm, with Nature 120, Cell single/double and IEEE single added; Nature presets warn above 170 mm. |
+| Color-blind | Deuteranopia and grayscale palette preflights added to QA; the fixed palette currently reports grayscale risk pairs and no CVD risk pairs. |
 | PDF/SVG QA | PDF reports raster-object and embedded-font counts; SVG reports editable text elements. Tested with actual exports. |
-| PGF | Limited one-panel bar/line/scatter export writes `.tex` plus a safe-named data CSV; no TeX is required at export time. |
+| PGF | Limited one-panel bar/line/scatter export writes `.tex` plus a safe-named data CSV; no TeX is required at export time. The reproduction bundle emits the same PGF source for supported panels. |
 | Tests | `npm test` → **22/22** sidecar tests; route smoke remains **25/25** on a clean profile. |
-| Publication | Not published; version 1.2.0 is local. |
+| Publication | Prepared for 1.2.0; not published yet. |
 
 ## M14 (1.1.1) — multi-range selection, worktable manager, join and refresh
 

@@ -37,6 +37,10 @@ const SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*
 check('package name is a valid npm name', NAME.test(pkg.name), pkg.name)
 check('package name is not the local development alias', !pkg.name.startsWith('@local/'), pkg.name)
 check('version is exact SemVer', SEMVER.test(pkg.version), pkg.version)
+const changelogVersion = read('CHANGELOG.md').match(/^##\s+([0-9]+\.[0-9]+\.[0-9]+)/mu)?.[1]
+check('CHANGELOG starts at the package version', changelogVersion === pkg.version, `${changelogVersion} != ${pkg.version}`)
+const marketVersion = JSON.parse(read('market/index.json')).plugins?.[0]?.versions?.[0]?.version
+check('market index matches the package version', marketVersion === pkg.version, `${marketVersion} != ${pkg.version}`)
 check('package is not private', pkg.private !== true)
 check('license is MIT', pkg.license === 'MIT', String(pkg.license))
 check('description is present', typeof pkg.description === 'string' && pkg.description.length >= 40)

@@ -28,7 +28,7 @@ npm run market:build
 ## 1. Checks
 
 ```sh
-npm test                 # syntax + 21 sidecar tests
+npm test                 # syntax + 22 sidecar tests
 npm run verify:package   # manifest, locales, detail docs, icon, exports, files
 npm run release:check    # both of the above
 npm pack --dry-run       # exact file list that would be published
@@ -70,7 +70,7 @@ and add `publishConfig.access` (already set to `public`).
 In a clean DSH profile (not the development link):
 
 ```sh
-dsh plugin --profile <profile> add dsh-data-console@1.1.1
+dsh plugin --profile <profile> add dsh-data-console@1.2.0
 ```
 
 or **Settings → Plugins → + Add plugin** in the desktop app and enter the package
@@ -82,14 +82,14 @@ Uninstall the test copy afterwards.
 ```sh
 git init
 git add .
-git commit -m "dsh-data-console 1.1.1"
+git commit -m "dsh-data-console 1.2.0"
 git branch -M main
 git remote add origin git@github.com:yasaxiwind/dsh-data-console.git
 git push -u origin main
-git tag v1.1.1 && git push origin v1.1.1
+git tag v1.2.0 && git push origin v1.2.0
 ```
 
-Create a GitHub Release for `v1.1.1` and attach `dsh-data-console-1.1.1.tgz`
+Create a GitHub Release for `v1.2.0` and attach `dsh-data-console-1.2.0.tgz`
 from step 2. The tag also triggers `.github/workflows/release.yml`, which
 publishes to npm when the `NPM_TOKEN` secret exists.
 
@@ -98,7 +98,7 @@ publishes to npm when the `NPM_TOKEN` secret exists.
 - **Self-hosted DSH index**: `market/index.json` is a format-1 plugin market
   index. Host it at any https URL (raw GitHub, jsDelivr, GitHub Pages) and add it
   under **Plugins → Discover → Index sources**. jsDelivr form:
-  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.1.1/market/index.json`
+  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.2.0/market/index.json`
 - **awesome-dsh-plugin catalog**: open a PR to
   <https://github.com/awesome-dsh-plugin/awesome-dsh-plugin> that adds exactly
   one file, `data/plugins/yasaxiwind__dsh-data-console.yml`:
@@ -123,7 +123,7 @@ publishes to npm when the `NPM_TOKEN` secret exists.
 - `registry.npmmirror.com` mirrors npm automatically; Chinese users can install
   through it without extra work.
 - jsDelivr and unpkg serve the published files for docs and the market index:
-  `https://cdn.jsdelivr.net/npm/dsh-data-console@1.1.1/`.
+  `https://cdn.jsdelivr.net/npm/dsh-data-console@1.2.0/`.
 - A private/team registry (Verdaccio, GitHub Packages, GitLab Package Registry)
   uses the same tarball, e.g. `npm publish --registry https://npm.pkg.github.com`
   after setting the package scope.

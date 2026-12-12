@@ -303,8 +303,12 @@ class SidecarTests(unittest.TestCase):
         self.assertEqual(preview["stats"]["qa"]["clippedText"], 0)
         self.assertEqual(preview["stats"]["qa"]["textCollisions"], 0)
         self.assertEqual(preview["stats"]["qa"]["tickCollisions"], 0)
+        self.assertIn("printedPt", preview["stats"]["qa"])
+        self.assertTrue(preview["stats"]["qa"]["colorblind"]["checked"])
         pdf_path = self.dir / "multi.pdf"
         exported = self.side.ok("figure", dataset=dataset_id, spec=spec, format="pdf", path=str(pdf_path))
+        self.assertIn("pdfImages", exported["stats"]["qa"])
+        self.assertIn("pdfEmbeddedFonts", exported["stats"]["qa"])
         self.assertTrue(pdf_path.exists())
         source = pathlib.Path(exported["sourcePath"]).read_text(encoding="utf-8-sig")
         self.assertIn("panel", source.splitlines()[0])

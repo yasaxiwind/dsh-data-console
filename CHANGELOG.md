@@ -7,11 +7,12 @@
 - Agent tools `data_figure` and `data_figure_script` render or export a
   Figure Studio figure from an open dataset and return bounded paths and QA
   metadata instead of image bytes.
-- QA now reports effective printed font size, a deuteranopia palette
-  preflight, PDF raster-object/font-embedding checks and SVG editable-text
-  counts.
+- QA now reports effective printed font size, a deuteranopia and grayscale
+  palette preflight, PDF raster-object/font-embedding checks, SVG editable-text
+  counts, and the Nature 170 mm height limit.
 - Limited PGFPlots export for one bar/line/scatter panel: a `.tex` source plus
-  a data CSV, without requiring TeX at export time.
+  a data CSV, without requiring TeX at export time. The reproduction bundle
+  emits the same PGF source when the panel shape is supported.
 - Journal presets: corrected Science single-column width to 57 mm and added
   Nature 120 mm, Cell single/double and IEEE single-column presets.
 
