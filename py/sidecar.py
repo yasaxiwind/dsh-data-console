@@ -18,10 +18,12 @@ Ops:
 from __future__ import annotations
 
 import csv
+import importlib.util
 import json
 import math
 import os
 import re
+import shutil
 import sqlite3
 import sys
 import time
@@ -898,6 +900,1001 @@ def _heatmap_chart(frame, x_name, y_name, group_name, agg):
     }
 
 
+def _figure_style(font_size, font_family="Arial"):
+    """Apply a compact, journal-oriented matplotlib style."""
+    import matplotlib as mpl
+    mpl.rcParams.update({
+        "font.family": "sans-serif",
+        "font.sans-serif": [font_family, "Arial", "Helvetica", "DejaVu Sans"],
+        "font.size": font_size,
+        "axes.titlesize": font_size,
+        "axes.labelsize": font_size,
+        "xtick.labelsize": max(5, font_size - 1),
+        "ytick.labelsize": max(5, font_size - 1),
+        "legend.fontsize": max(5, font_size - 1),
+        "axes.linewidth": 0.7,
+        "xtick.major.width": 0.6,
+        "ytick.major.width": 0.6,
+        "xtick.major.size": 2.5,
+        "ytick.major.size": 2.5,
+        "legend.frameon": False,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.grid": False,
+        "figure.facecolor": "white",
+        "axes.facecolor": "white",
+        "svg.fonttype": "none",
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
+    })
+
+
+def _figure_spread(values, spread):
+    """Return an error-bar half-width for the requested spread."""
+    import numpy as np
+    clean = np.asarray([float(value) for value in values if value is not None and math.isfinite(float(value))])
+    if len(clean) < 2 or spread == "none":
+        return 0.0
+    sd = float(np.std(clean, ddof=1))
+    if spread == "sd":
+        return sd
+    if spread == "sem":
+        return sd / math.sqrt(len(clean))
+    if spread == "ci95":
+        return 1.96 * sd / math.sqrt(len(clean))
+    return 0.0
+
+
+def _figure_aggregate(frame, x_col, y_col, group_col, agg):
+    """Aggregate y per x (and optional group), preserving first-seen x order."""
+    if agg not in ("mean", "median"):
+        agg = "mean"
+    groups = [None] if group_col is None else list(pd.unique(frame[group_col].dropna()))
+    categories = list(pd.unique(frame[x_col].dropna()))
+    result = []
+    for group in groups:
+        part = frame if group is None else frame[frame[group_col] == group]
+        rows = []
+        for category in categories:
+            values = part.loc[part[x_col] == category, y_col].dropna()
+            if len(values) == 0:
+                rows.append((category, None, 0, 0.0))
+                continue
+            center = float(values.mean() if agg == "mean" else values.median())
+            rows.append((category, center, int(len(values)), _figure_spread(values, "sd")))
+        result.append((group, rows))
+    return categories, result
+
+
+def _figure_significance(ax, categories, spec, font_size):
+    """Draw one simple significance bracket between two category labels."""
+    source = str(spec.get("sigFrom") or "")
+    target = str(spec.get("sigTo") or "")
+    text = str(spec.get("sigText") or "")
+    if not source or not target or source == target:
+        return
+    labels = [str(category) for category in categories]
+    if source not in labels or target not in labels:
+        return
+    left, right = sorted((labels.index(source), labels.index(target)))
+    y = 0.96
+    height = 0.025
+    ax.plot([left, left, right, right], [y - height, y, y, y - height],
+            transform=ax.get_xaxis_transform(), color="#374151", linewidth=0.7, clip_on=False)
+    ax.text((left + right) / 2, y + 0.012, text or "significance", transform=ax.get_xaxis_transform(),
+            ha="center", va="bottom", fontsize=max(5, font_size - 1), clip_on=False)
+
+
+def _adjust_pvalues(pairs, method):
+    """Return pairs with adjusted p-values (Bonferroni, Holm or BH)."""
+    if not pairs or method in (None, "", "none"):
+        return pairs
+    items = list(pairs)
+    if method == "bonferroni":
+        return [(left, right, min(1.0, p * len(items))) for left, right, p in items]
+    order = sorted(range(len(items)), key=lambda index: items[index][2])
+    adjusted = [0.0] * len(items)
+    if method == "holm":
+        running = 0.0
+        for rank, index in enumerate(order):
+            value = min(1.0, (len(items) - rank) * items[index][2])
+            running = max(running, value)
+            adjusted[index] = running
+    elif method == "bh":
+        running = 1.0
+        for rank in range(len(order) - 1, -1, -1):
+            index = order[rank]
+            value = min(1.0, items[index][2] * len(items) / (rank + 1))
+            running = min(running, value)
+            adjusted[index] = running
+    else:
+        return items
+    return [(left, right, adjusted[index]) for index, (left, right, _) in enumerate(items)]
+
+
+def _auto_significance(ax, data, x_col, y_col, spec, font_size):
+    """Compare categories with a deterministic permutation test and draw brackets."""
+    import numpy as np
+    all_categories = [category for category in pd.unique(data[x_col].dropna()) if len(data.loc[data[x_col] == category, y_col].dropna()) >= 3]
+    if len(all_categories) < 2:
+        return {"tests": 0, "significant": 0, "pairs": [], "limited": False, "strategy": "control", "adjust": "none"}
+    strategy = str(spec.get("sigStrategy") or "control")
+    if strategy not in ("control", "all", "selected"):
+        strategy = "control"
+    if strategy == "all":
+        max_categories = 12
+        categories = all_categories[:max_categories]
+    elif strategy == "selected":
+        selected = [str(spec.get("sigFrom") or ""), str(spec.get("sigTo") or "")]
+        categories = [category for category in all_categories if str(category) in selected]
+    else:
+        max_categories = 20
+        categories = all_categories[:max_categories]
+    limited = len(categories) < len(all_categories)
+    if len(categories) < 2:
+        return {"tests": 0, "significant": 0, "pairs": [], "limited": limited, "strategy": strategy, "adjust": "none"}
+    values = {
+        category: pd.to_numeric(data.loc[data[x_col] == category, y_col], errors="coerce").dropna().to_numpy(dtype=float)
+        for category in categories
+    }
+    pair_indexes = []
+    if strategy == "all":
+        pair_indexes = [(left, right) for left in range(len(categories)) for right in range(left + 1, len(categories))]
+    elif strategy == "selected":
+        pair_indexes = [(0, 1)]
+    else:
+        control = str(spec.get("sigControl") or categories[0])
+        control_index = categories.index(control) if control in categories else 0
+        pair_indexes = [(control_index, index) for index in range(len(categories)) if index != control_index]
+    if not pair_indexes:
+        return {"tests": 0, "significant": 0, "pairs": [], "limited": limited, "strategy": strategy, "adjust": "none"}
+    iterations = max(200, min(int(spec.get("sigPermutations") or 800), 3000))
+    rng = np.random.default_rng(20261212)
+    alpha = float(spec.get("sigAlpha") or 0.05)
+    raw_pairs = []
+    for left_index, right_index in pair_indexes:
+        left_values = values[categories[left_index]]
+        right_values = values[categories[right_index]]
+        observed = abs(float(np.mean(left_values)) - float(np.mean(right_values)))
+        combined = np.concatenate([left_values, right_values])
+        hits = 0
+        for _ in range(iterations):
+            rng.shuffle(combined)
+            diff = abs(float(np.mean(combined[:len(left_values)])) - float(np.mean(combined[len(left_values):])))
+            if diff >= observed - 1e-12:
+                hits += 1
+        raw_pairs.append((categories[left_index], categories[right_index], (hits + 1) / (iterations + 1)))
+    adjust = spec.get("sigAdjust")
+    if isinstance(adjust, bool):
+        adjust = "bonferroni" if adjust else "none"
+    adjust = str(adjust or "none")
+    pairs = _adjust_pvalues(raw_pairs, adjust)
+    significant = [(left, right, p) for left, right, p in pairs if p < alpha]
+    significant.sort(key=lambda item: (categories.index(item[0]), categories.index(item[1])))
+    for index, (left, right, p_value) in enumerate(significant[:6]):
+        left_position = categories.index(left)
+        right_position = categories.index(right)
+        y = 0.94 - (index % 4) * 0.055
+        ax.plot([left_position, left_position, right_position, right_position],
+                [y - 0.018, y, y, y - 0.018], transform=ax.get_xaxis_transform(),
+                color="#374151", linewidth=0.7, clip_on=False)
+        label = "***" if p_value < 0.001 else "**" if p_value < 0.01 else "*"
+        ax.text((left_position + right_position) / 2, y + 0.006, label,
+                transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+                fontsize=max(5, font_size - 1), clip_on=False)
+    return {
+        "tests": len(pairs),
+        "significant": len(significant),
+        "limited": limited,
+        "strategy": strategy,
+        "adjust": adjust,
+        "pairs": [
+            {"from": str(left), "to": str(right), "p": round(float(p_value), 6)}
+            for left, right, p_value in significant[:12]
+        ],
+    }
+
+
+def figure_of(dataset: Dataset, spec: dict, out_path: str | None = None, ax=None, fig=None, render_only: bool = False) -> dict:
+    """Render one publication-oriented figure with matplotlib.
+
+    With ``ax`` provided this draws one panel into an existing figure and
+    returns its stats; otherwise it creates the figure and optionally exports.
+    """
+    try:
+        import base64
+        import io
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        import numpy as np
+    except Exception as exc:  # pragma: no cover - depends on the local runtime
+        raise RuntimeError("matplotlib is required for scientific figures; install it in the Python environment used by the plugin") from exc
+
+    frame = dataset.frame
+    spec = spec if isinstance(spec, dict) else {}
+    kind = str(spec.get("kind") or "bar")
+    if kind not in ("bar", "line", "scatter", "box", "heatmap", "volcano", "roc", "forest", "survival"):
+        raise ValueError("unknown scientific figure kind")
+    x_col = column_by_name(frame, spec.get("x"))
+    y_col = column_by_name(frame, spec.get("y"))
+    group_col = column_by_name(frame, spec.get("group")) if spec.get("group") else None
+    low_col = column_by_name(frame, spec.get("low")) if spec.get("low") else None
+    high_col = column_by_name(frame, spec.get("high")) if spec.get("high") else None
+    label_col = column_by_name(frame, spec.get("labelCol")) if spec.get("labelCol") else None
+    if kind == "forest":
+        if x_col is None or low_col is None or high_col is None:
+            raise ValueError("forest figures need effect, low and high columns")
+        for column in (x_col, low_col, high_col):
+            if not pd.api.types.is_numeric_dtype(frame[column]):
+                raise ValueError("forest effect and confidence bounds must be numeric")
+    else:
+        if x_col is None or y_col is None:
+            raise ValueError("x and y columns are required")
+        if kind in ("bar", "line", "box", "heatmap", "volcano", "roc", "survival") and not pd.api.types.is_numeric_dtype(frame[y_col]):
+            raise ValueError("the y column must be numeric")
+        if kind in ("scatter", "volcano", "roc") and not pd.api.types.is_numeric_dtype(frame[x_col]):
+            raise ValueError("the x column must be numeric for this figure")
+        if kind == "survival" and not pd.api.types.is_numeric_dtype(frame[x_col]):
+            raise ValueError("survival time must be numeric")
+    width_mm = float(spec.get("widthMm") or 89)
+    height_mm = float(spec.get("heightMm") or 65)
+    width_mm = max(40.0, min(220.0, width_mm))
+    height_mm = max(35.0, min(180.0, height_mm))
+    font_size = float(spec.get("fontSize") or 7)
+    font_size = max(5.0, min(12.0, font_size))
+    dpi = int(spec.get("dpi") or 600)
+    dpi = max(150, min(1200, dpi))
+    agg = str(spec.get("agg") or "mean")
+    spread = str(spec.get("spread") or "sem")
+    show_points = spec.get("showPoints") is True
+    palette = ["#0F4D92", "#8BCF8B", "#B64342", "#42949E", "#9A4D8E", "#CFCECE"]
+    _figure_style(font_size)
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(width_mm / 25.4, height_mm / 25.4), dpi=150)
+    elif fig is None:
+        raise ValueError("an axes requires its figure")
+    stats = {"n": int(len(frame)), "kind": kind, "center": agg, "spread": spread}
+    used_n = int(len(frame))
+
+    def finalize(title):
+        if title:
+            ax.set_title(title, loc="left", pad=4, fontweight="bold")
+        if not render_only:
+            fig.tight_layout(pad=0.35)
+        return fig
+
+    if kind == "bar":
+        data = frame[[x_col, y_col] + ([group_col] if group_col is not None else [])].dropna(subset=[x_col, y_col])
+        used_n = int(len(data))
+        categories, series = _figure_aggregate(data, x_col, y_col, group_col, agg)
+        positions = np.arange(len(categories), dtype=float)
+        count = max(1, len(series))
+        width = 0.78 / count
+        for series_index, (group, rows) in enumerate(series):
+            offset = (series_index - (count - 1) / 2) * width
+            values = [row[1] if row[1] is not None else 0.0 for row in rows]
+            errors = []
+            for row in rows:
+                part = data if group is None else data[data[group_col] == group]
+                values_for_cell = part.loc[part[x_col] == row[0], y_col].dropna()
+                errors.append(_figure_spread(values_for_cell, spread))
+            label = str(y_col) if group is None else str(group)
+            ax.bar(positions + offset, values, width, label=label, color=palette[series_index % len(palette)],
+                   edgecolor="black", linewidth=0.35, yerr=errors if spread != "none" else None,
+                   error_kw={"elinewidth": 0.7, "capsize": 2, "capthick": 0.7})
+            if show_points:
+                for position, row in zip(positions + offset, rows):
+                    part = data if group is None else data[data[group_col] == group]
+                    raw = part.loc[part[x_col] == row[0], y_col].dropna().astype(float).to_numpy()
+                    if len(raw):
+                        rng = np.random.default_rng(17 + series_index)
+                        ax.scatter(position + rng.uniform(-width * 0.28, width * 0.28, len(raw)), raw,
+                                   s=3.0, color="black", alpha=0.55, linewidths=0, zorder=3)
+        ax.set_xticks(positions)
+        ax.set_xticklabels([str(category) for category in categories], rotation=30 if len(categories) > 6 else 0,
+                           ha="right" if len(categories) > 6 else "center")
+        if spec.get("sigMode") == "auto":
+            stats["autoSignificance"] = _auto_significance(ax, data, x_col, y_col, spec, font_size)
+        else:
+            _figure_significance(ax, categories, spec, font_size)
+        ax.set_xlabel(str(spec.get("xLabel") or x_col))
+        ax.set_ylabel(str(spec.get("yLabel") or y_col))
+        if len(series) > 1:
+            ax.legend(loc="best")
+        ax.axhline(0, color="black", linewidth=0.5, zorder=0)
+    elif kind == "line":
+        data = frame[[x_col, y_col] + ([group_col] if group_col is not None else [])].dropna(subset=[x_col, y_col])
+        used_n = int(len(data))
+        categories, series = _figure_aggregate(data, x_col, y_col, group_col, agg)
+        positions = np.arange(len(categories), dtype=float)
+        for series_index, (group, rows) in enumerate(series):
+            values = [row[1] if row[1] is not None else np.nan for row in rows]
+            errors = []
+            for row in rows:
+                part = data if group is None else data[data[group_col] == group]
+                errors.append(_figure_spread(part.loc[part[x_col] == row[0], y_col].dropna(), spread))
+            label = str(y_col) if group is None else str(group)
+            color = palette[series_index % len(palette)]
+            ax.plot(positions, values, color=color, linewidth=1.1, marker="o", markersize=2.6, label=label)
+            if spread != "none":
+                values_array = np.asarray(values, dtype=float)
+                errors_array = np.asarray(errors, dtype=float)
+                ax.fill_between(positions, values_array - errors_array, values_array + errors_array,
+                                color=color, alpha=0.16, linewidth=0)
+            if show_points:
+                part = data if group is None else data[data[group_col] == group]
+                for position, row in zip(positions, rows):
+                    raw = part.loc[part[x_col] == row[0], y_col].dropna().astype(float).to_numpy()
+                    if len(raw):
+                        rng = np.random.default_rng(31 + series_index)
+                        ax.scatter(position + rng.uniform(-0.08, 0.08, len(raw)), raw, s=3.0,
+                                   color="black", alpha=0.5, linewidths=0, zorder=3)
+        ax.set_xticks(positions)
+        ax.set_xticklabels([str(category) for category in categories], rotation=30 if len(categories) > 6 else 0,
+                           ha="right" if len(categories) > 6 else "center")
+        if spec.get("sigMode") == "auto":
+            stats["autoSignificance"] = _auto_significance(ax, data, x_col, y_col, spec, font_size)
+        else:
+            _figure_significance(ax, categories, spec, font_size)
+        ax.set_xlabel(str(spec.get("xLabel") or x_col))
+        ax.set_ylabel(str(spec.get("yLabel") or y_col))
+        if len(series) > 1:
+            ax.legend(loc="best")
+    elif kind == "scatter":
+        if not pd.api.types.is_numeric_dtype(frame[x_col]):
+            raise ValueError("scatter figures need numeric x")
+        data = frame[[x_col, y_col] + ([group_col] if group_col is not None else [])].dropna(subset=[x_col, y_col])
+        used_n = int(len(data))
+        groups = [None] if group_col is None else list(pd.unique(data[group_col].dropna()))
+        for series_index, group in enumerate(groups):
+            part = data if group is None else data[data[group_col] == group]
+            x_values = part[x_col].astype(float).to_numpy()
+            y_values = part[y_col].astype(float).to_numpy()
+            color = palette[series_index % len(palette)]
+            ax.scatter(x_values, y_values, s=10, color=color, alpha=0.78, edgecolors="white", linewidths=0.3,
+                       label=str(y_col) if group is None else str(group))
+            if len(x_values) >= 3 and float(np.ptp(x_values)) > 0:
+                slope, intercept = np.polyfit(x_values, y_values, 1)
+                line_x = np.linspace(float(x_values.min()), float(x_values.max()), 100)
+                line_y = slope * line_x + intercept
+                residual = y_values - (slope * x_values + intercept)
+                residual_std = float(np.std(residual, ddof=2)) if len(x_values) > 2 else 0.0
+                if residual_std > 0:
+                    x_mean = float(np.mean(x_values))
+                    ssx = float(np.sum((x_values - x_mean) ** 2))
+                    band = 1.96 * residual_std * np.sqrt(1 / len(x_values) + (line_x - x_mean) ** 2 / ssx)
+                    ax.fill_between(line_x, line_y - band, line_y + band, color=color, alpha=0.12, linewidth=0)
+                ax.plot(line_x, line_y, color=color, linewidth=1.0)
+        ax.set_xlabel(str(spec.get("xLabel") or x_col))
+        ax.set_ylabel(str(spec.get("yLabel") or y_col))
+        if group_col is not None:
+            ax.legend(loc="best")
+    elif kind == "box":
+        data = frame[[x_col, y_col] + ([group_col] if group_col is not None else [])].dropna(subset=[x_col, y_col])
+        used_n = int(len(data))
+        categories = list(pd.unique(data[x_col].dropna()))
+        groups = [None] if group_col is None else list(pd.unique(data[group_col].dropna()))
+        positions = np.arange(len(categories), dtype=float)
+        count = max(1, len(groups))
+        width = 0.65 / count
+        for series_index, group in enumerate(groups):
+            part = data if group is None else data[data[group_col] == group]
+            offset = (series_index - (count - 1) / 2) * width
+            box_data = []
+            box_positions = []
+            for category_index, category in enumerate(categories):
+                values = part.loc[part[x_col] == category, y_col].dropna().astype(float).to_numpy()
+                if len(values) == 0:
+                    continue
+                box_data.append(values)
+                box_positions.append(positions[category_index] + offset)
+                if show_points:
+                    rng = np.random.default_rng(53 + series_index + category_index)
+                    ax.scatter(np.full(len(values), positions[category_index] + offset) + rng.uniform(-width * 0.25, width * 0.25, len(values)),
+                               values, s=3.0, color="black", alpha=0.5, linewidths=0, zorder=3)
+            if box_data:
+                boxes = ax.boxplot(box_data, positions=box_positions, widths=width * 0.75, patch_artist=True,
+                                   showfliers=False, medianprops={"color": "black", "linewidth": 0.9},
+                                   whiskerprops={"linewidth": 0.7}, capprops={"linewidth": 0.7},
+                                   boxprops={"linewidth": 0.7})
+                for patch in boxes["boxes"]:
+                    patch.set_facecolor(palette[series_index % len(palette)])
+                    patch.set_alpha(0.65)
+        ax.set_xticks(positions)
+        ax.set_xticklabels([str(category) for category in categories], rotation=30 if len(categories) > 6 else 0,
+                           ha="right" if len(categories) > 6 else "center")
+        if spec.get("sigMode") == "auto":
+            stats["autoSignificance"] = _auto_significance(ax, data, x_col, y_col, spec, font_size)
+        else:
+            _figure_significance(ax, categories, spec, font_size)
+        ax.set_xlabel(str(spec.get("xLabel") or x_col))
+        ax.set_ylabel(str(spec.get("yLabel") or y_col))
+        if group_col is not None:
+            for series_index, group in enumerate(groups):
+                ax.scatter([], [], color=palette[series_index % len(palette)], label=str(group), s=12)
+            ax.legend(loc="best")
+    elif kind == "volcano":
+        columns = [x_col, y_col] + ([label_col] if label_col is not None else [])
+        data = frame[columns].dropna(subset=[x_col, y_col]).copy()
+        data[y_col] = pd.to_numeric(data[y_col], errors="coerce")
+        data[x_col] = pd.to_numeric(data[x_col], errors="coerce")
+        data = data.dropna(subset=[x_col, y_col])
+        data = data[data[y_col] > 0]
+        used_n = int(len(data))
+        if len(data) == 0:
+            raise ValueError("volcano figures need positive p-values")
+        fc_threshold = abs(float(spec.get("thresholdFc") or 1))
+        p_threshold = abs(float(spec.get("thresholdP") or 0.05))
+        neg_log = -np.log10(data[y_col].astype(float).to_numpy())
+        fc = data[x_col].astype(float).to_numpy()
+        significant = (neg_log >= -math.log10(p_threshold)) & (np.abs(fc) >= fc_threshold)
+        up = significant & (fc > 0)
+        down = significant & (fc < 0)
+        ax.scatter(fc[~significant], neg_log[~significant], s=8, color="#9CA3AF", alpha=0.65, linewidths=0, label="ns")
+        ax.scatter(fc[up], neg_log[up], s=10, color="#B64342", alpha=0.85, linewidths=0, label="up")
+        ax.scatter(fc[down], neg_log[down], s=10, color="#0F4D92", alpha=0.85, linewidths=0, label="down")
+        ax.axvline(-fc_threshold, color="#6B7280", linewidth=0.6, linestyle="--")
+        ax.axvline(fc_threshold, color="#6B7280", linewidth=0.6, linestyle="--")
+        ax.axhline(-math.log10(p_threshold), color="#6B7280", linewidth=0.6, linestyle="--")
+        if label_col is not None:
+            labels = data[label_col].astype(str).to_numpy()
+            candidates = np.where(significant)[0]
+            for row_index in candidates[:12]:
+                ax.annotate(labels[row_index], (fc[row_index], neg_log[row_index]),
+                            xytext=(2, 2), textcoords="offset points", fontsize=max(5, font_size - 2))
+        ax.set_xlabel(str(spec.get("xLabel") or "log2 fold change"))
+        ax.set_ylabel(str(spec.get("yLabel") or "-log10(p)"))
+        ax.legend(loc="best")
+        stats.update({"up": int(up.sum()), "down": int(down.sum()), "ns": int((~significant).sum())})
+    elif kind == "roc":
+        columns = [x_col, y_col] + ([group_col] if group_col is not None else [])
+        data = frame[columns].dropna(subset=[x_col, y_col])
+        groups = [None] if group_col is None else list(pd.unique(data[group_col].dropna()))
+        auc_values = []
+        for series_index, group in enumerate(groups):
+            part = data if group is None else data[data[group_col] == group]
+            scores = pd.to_numeric(part[x_col], errors="coerce").to_numpy(dtype=float)
+            outcomes = pd.to_numeric(part[y_col], errors="coerce").to_numpy(dtype=float)
+            valid = np.isfinite(scores) & np.isfinite(outcomes)
+            scores = scores[valid]
+            outcomes = outcomes[valid]
+            classes = list(pd.unique(outcomes))
+            if len(classes) != 2:
+                raise ValueError("ROC outcome must have exactly two classes")
+            positive = max(classes)
+            binary = (outcomes == positive).astype(int)
+            if binary.sum() == 0 or (1 - binary).sum() == 0:
+                raise ValueError("ROC needs both positive and negative observations")
+            order = np.argsort(-scores)
+            binary = binary[order]
+            tps = np.cumsum(binary)
+            fps = np.cumsum(1 - binary)
+            tpr = np.concatenate([[0.0], tps / tps[-1]])
+            fpr = np.concatenate([[0.0], fps / fps[-1]])
+            auc = float(np.trapz(tpr, fpr))
+            auc_values.append(auc)
+            label = f"AUC {auc:.2f}" if group is None else f"{group} (AUC {auc:.2f})"
+            ax.step(fpr, tpr, where="post", color=palette[series_index % len(palette)], linewidth=1.1, label=label)
+        ax.plot([0, 1], [0, 1], color="#9CA3AF", linewidth=0.7, linestyle="--")
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1.02)
+        ax.set_xlabel(str(spec.get("xLabel") or "False positive rate"))
+        ax.set_ylabel(str(spec.get("yLabel") or "True positive rate"))
+        ax.legend(loc="lower right")
+        stats.update({"auc": auc_values[0] if len(auc_values) == 1 else auc_values})
+    elif kind == "forest":
+        columns = [x_col, low_col, high_col] + ([y_col] if y_col is not None else []) + ([group_col] if group_col is not None else [])
+        columns = list(dict.fromkeys(columns))
+        data = frame[columns].dropna(subset=[x_col, low_col, high_col])
+        used_n = int(len(data))
+        if len(data) == 0:
+            raise ValueError("no forest rows")
+        effects = pd.to_numeric(data[x_col], errors="coerce").to_numpy(dtype=float)
+        lows = pd.to_numeric(data[low_col], errors="coerce").to_numpy(dtype=float)
+        highs = pd.to_numeric(data[high_col], errors="coerce").to_numpy(dtype=float)
+        labels = (data[y_col] if y_col is not None else pd.Series([str(index + 1) for index in range(len(data))])).astype(str).to_list()
+        positions = np.arange(len(data), dtype=float)
+        ax.errorbar(effects, positions, xerr=[np.maximum(effects - lows, 0), np.maximum(highs - effects, 0)],
+                    fmt="o", color="#0F4D92", ecolor="#0F4D92", elinewidth=0.8, capsize=2, markersize=3.5)
+        ax.axvline(float(spec.get("nullValue") or 0), color="#6B7280", linewidth=0.7, linestyle="--")
+        ax.set_yticks(positions)
+        ax.set_yticklabels(labels)
+        ax.invert_yaxis()
+        ax.set_xlabel(str(spec.get("xLabel") or "Effect (95% CI)"))
+        ax.set_ylabel(str(spec.get("yLabel") or ""))
+        stats.update({"effects": len(effects)})
+    elif kind == "survival":
+        columns = [x_col, y_col] + ([group_col] if group_col is not None else [])
+        data = frame[columns].dropna(subset=[x_col, y_col])
+        groups = [None] if group_col is None else list(pd.unique(data[group_col].dropna()))
+        medians = []
+        for series_index, group in enumerate(groups):
+            part = data if group is None else data[data[group_col] == group]
+            times = pd.to_numeric(part[x_col], errors="coerce").to_numpy(dtype=float)
+            events = pd.to_numeric(part[y_col], errors="coerce").to_numpy(dtype=float)
+            valid = np.isfinite(times) & np.isfinite(events)
+            times = times[valid]
+            events = (events[valid] > 0).astype(int)
+            order = np.argsort(times)
+            times = times[order]
+            events = events[order]
+            event_times = np.unique(times[events == 1])
+            survival = 1.0
+            curve_t = [0.0]
+            curve_s = [1.0]
+            for event_time in event_times:
+                at_risk = int(np.sum(times >= event_time))
+                deaths = int(np.sum((times == event_time) & (events == 1)))
+                if at_risk <= 0:
+                    continue
+                survival *= 1.0 - deaths / at_risk
+                curve_t.append(float(event_time))
+                curve_s.append(float(survival))
+            color = palette[series_index % len(palette)]
+            label = str(group) if group is not None else "All"
+            ax.step(curve_t, curve_s, where="post", color=color, linewidth=1.1, label=label)
+            censored = times[events == 0]
+            if len(censored):
+                censor_survival = []
+                for censor_time in censored:
+                    index = np.searchsorted(curve_t, censor_time, side="right") - 1
+                    censor_survival.append(curve_s[max(0, index)])
+                ax.scatter(censored, censor_survival, marker="|", s=14, color=color, linewidths=0.8)
+            below = [t for t, s in zip(curve_t, curve_s) if s <= 0.5]
+            medians.append(float(below[0]) if below else None)
+        ax.set_ylim(0, 1.02)
+        ax.set_xlabel(str(spec.get("xLabel") or "Time"))
+        ax.set_ylabel(str(spec.get("yLabel") or "Survival probability"))
+        if len(groups) > 1:
+            ax.legend(loc="best")
+        stats.update({"medianSurvival": medians[0] if len(medians) == 1 else medians})
+    elif kind == "heatmap":
+        if group_col is None:
+            raise ValueError("heatmap figures need a group column for the rows")
+        data = frame[[x_col, y_col, group_col]].dropna(subset=[x_col, y_col])
+        used_n = int(len(data))
+        pivot = data.pivot_table(index=group_col, columns=x_col, values=y_col, aggfunc=agg)
+        if len(pivot) == 0 or len(pivot.columns) == 0:
+            raise ValueError("no data for the heatmap")
+        if spec.get("zscore") is True:
+            values = pivot.astype(float)
+            values = (values - values.mean(axis=0)) / values.std(axis=0, ddof=0).replace(0, 1)
+            cmap = "RdBu_r"
+            vmax = 2.5
+            image = ax.imshow(values.to_numpy(), aspect="auto", cmap=cmap, vmin=-vmax, vmax=vmax)
+        else:
+            image = ax.imshow(pivot.to_numpy(), aspect="auto", cmap="viridis")
+        ax.set_xticks(np.arange(len(pivot.columns)))
+        ax.set_xticklabels([str(value) for value in pivot.columns], rotation=30, ha="right")
+        ax.set_yticks(np.arange(len(pivot.index)))
+        ax.set_yticklabels([str(value) for value in pivot.index])
+        ax.set_xlabel(str(spec.get("xLabel") or x_col))
+        ax.set_ylabel(str(spec.get("yLabel") or group_col))
+        colorbar = fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04)
+        colorbar.ax.tick_params(labelsize=max(5, font_size - 1), width=0.5)
+        colorbar.outline.set_linewidth(0.5)
+        ax.tick_params(axis="both", length=0)
+    stats["n"] = used_n
+    finalize(str(spec.get("title") or ""))
+    if render_only:
+        return stats
+    fmt = str(spec.get("format") or "svg").lower()
+    if out_path is not None:
+        extension = os.path.splitext(out_path)[1].lower().lstrip(".")
+        if extension in ("svg", "pdf", "png", "tif", "tiff"):
+            fmt = "tiff" if extension == "tif" else extension
+    if fmt not in ("svg", "pdf", "png", "tiff"):
+        raise ValueError("figure format must be svg, pdf, png or tiff")
+    if out_path is not None:
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+        fig.savefig(out_path, format=fmt, dpi=dpi, bbox_inches=None, facecolor="white")
+        source_path = os.path.splitext(out_path)[0] + "-source.csv"
+        columns = list(dict.fromkeys([column for column in [x_col, y_col, group_col, low_col, high_col, label_col] if column is not None]))
+        data = frame[columns].dropna(subset=[y_col] if y_col is not None else [x_col])
+        data.to_csv(source_path, index=False, encoding="utf-8-sig")
+        plt.close(fig)
+        return {
+            "format": fmt,
+            "path": out_path,
+            "sourcePath": source_path,
+            "bytes": os.path.getsize(out_path),
+            "widthMm": width_mm,
+            "heightMm": height_mm,
+            "dpi": dpi,
+            "stats": stats,
+        }
+    buffer = io.BytesIO()
+    fig.savefig(buffer, format=fmt, dpi=dpi, bbox_inches=None, facecolor="white")
+    plt.close(fig)
+    return {
+        "format": fmt,
+        "data": base64.b64encode(buffer.getvalue()).decode("ascii"),
+        "widthMm": width_mm,
+        "heightMm": height_mm,
+        "dpi": dpi,
+        "stats": stats,
+    }
+
+
+def figure_document_of(dataset: Dataset, spec: dict, out_path: str | None = None) -> dict:
+    """Render a one- to six-panel figure document with shared styling.
+
+    Panel specs inherit x/y/kind/stats from their own object and shared
+    width/height/font/format from the document spec. The layout is a fixed
+    GridSpec template; panel letters are added automatically.
+    """
+    try:
+        import base64
+        import io
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except Exception as exc:  # pragma: no cover
+        raise RuntimeError("matplotlib is required for scientific figures; install it in the Python environment used by the plugin") from exc
+    spec = spec if isinstance(spec, dict) else {}
+    panels = spec.get("panels")
+    if not isinstance(panels, list) or len(panels) == 0:
+        panels = [spec]
+    panels = [panel if isinstance(panel, dict) else {} for panel in panels]
+    layout = str(spec.get("layout") or "1x1")
+    templates = {
+        "1x1": (1, 1), "1x2": (1, 2), "2x1": (2, 1), "2x2": (2, 2),
+        "1x3": (1, 3), "2x3": (2, 3),
+    }
+    if layout == "hero":
+        rows, cols = 2, 2
+        slots = [(0, slice(None)), (1, 0), (1, 1)]
+    else:
+        rows, cols = templates.get(layout, (1, 1))
+        slots = [(index // cols, index % cols) for index in range(rows * cols)]
+    width_mm = max(40.0, min(220.0, float(spec.get("widthMm") or 89)))
+    height_mm = max(35.0, min(180.0, float(spec.get("heightMm") or 65)))
+    font_size = max(5.0, min(12.0, float(spec.get("fontSize") or 7)))
+    dpi = max(150, min(1200, int(spec.get("dpi") or 600)))
+    _figure_style(font_size)
+    fig = plt.figure(figsize=(width_mm / 25.4, height_mm / 25.4), dpi=150, facecolor="white")
+    grid = fig.add_gridspec(rows, cols, wspace=0.32, hspace=0.36)
+    panel_stats = []
+    source_frames = []
+    panel_labels = []
+    warnings = []
+    legend_handles = []
+    legend_labels = []
+    axes_positions = []
+    text_artists = []
+    qa_texts = []
+    tick_texts = []
+    shared_x_requested = spec.get("sharedX") is True and layout != "hero"
+    shared_y_requested = spec.get("sharedY") is True and layout != "hero"
+    if (spec.get("sharedX") is True or spec.get("sharedY") is True) and layout == "hero":
+        warnings.append("shared axes are not applied to the hero layout")
+    axis_conflicts = []
+    panel_group = panels[:len(slots)]
+
+    def axis_signature(column):
+        if column is None or column not in dataset.frame.columns:
+            return None
+        series = dataset.frame[column].dropna()
+        if pd.api.types.is_numeric_dtype(series):
+            return ("numeric", float(series.min()), float(series.max()))
+        return ("categorical", tuple(str(value) for value in pd.unique(series)[:40]))
+
+    def inspect_group(panels_in_group, axis):
+        fields = {str(panel.get(axis) or "") for panel in panels_in_group}
+        if len(fields) > 1:
+            axis_conflicts.append({"axis": axis, "severity": "error", "reason": "fields", "values": sorted(fields)})
+            return False
+        signatures = [axis_signature(panel.get(axis)) for panel in panels_in_group]
+        signatures = [signature for signature in signatures if signature is not None]
+        if len({signature[0] for signature in signatures}) > 1:
+            axis_conflicts.append({"axis": axis, "severity": "error", "reason": "types"})
+            return False
+        if signatures and signatures[0][0] == "categorical":
+            if len({signature[1] for signature in signatures}) > 1:
+                axis_conflicts.append({"axis": axis, "severity": "error", "reason": "categories"})
+                return False
+        elif signatures:
+            lows = [signature[1] for signature in signatures]
+            highs = [signature[2] for signature in signatures]
+            union = max(highs) - min(lows)
+            overlap = max(0.0, min(highs) - max(lows))
+            ratio = overlap / union if union > 0 else 1.0
+            if ratio < 0.55:
+                axis_conflicts.append({
+                    "axis": axis, "severity": "warn", "reason": "range",
+                    "overlap": round(ratio, 3),
+                })
+                if ratio <= 0.0:
+                    return False
+        return True
+
+    # Sharing is all-panel: the checkbox means every panel uses one scale.
+    # Incompatible panels fall back to aligned-only axes rather than a
+    # misleading shared scale.
+    shared_x_actual = shared_x_requested and len(panel_group) > 1 and inspect_group(panel_group, "x")
+    shared_y_actual = shared_y_requested and len(panel_group) > 1 and inspect_group(panel_group, "y")
+    if shared_x_requested and not shared_x_actual:
+        warnings.append("shared X axis disabled for incompatible panels; axes are aligned only")
+    if shared_y_requested and not shared_y_actual:
+        warnings.append("shared Y axis disabled for incompatible panels; axes are aligned only")
+    shared_x_axis = None
+    shared_y_axis = None
+    for index, panel in enumerate(panel_group):
+        row, col = slots[index]
+        share_kwargs = {}
+        if shared_x_actual and shared_x_axis is not None:
+            share_kwargs["sharex"] = shared_x_axis
+        if shared_y_actual and shared_y_axis is not None:
+            share_kwargs["sharey"] = shared_y_axis
+        ax = fig.add_subplot(grid[row, col], **share_kwargs)
+        if shared_x_actual and shared_x_axis is not None and rows > 1 and row < rows - 1:
+            ax.tick_params(labelbottom=False)
+        if shared_y_actual and shared_y_axis is not None and cols > 1 and col > 0:
+            ax.tick_params(labelleft=False)
+        if shared_x_axis is None:
+            shared_x_axis = ax
+        if shared_y_axis is None:
+            shared_y_axis = ax
+        merged = {
+            **{key: spec.get(key) for key in ("agg", "spread", "showPoints", "zscore")},
+            **panel,
+            **{key: spec.get(key) for key in ("widthMm", "heightMm", "fontSize")},
+        }
+        merged["title"] = panel.get("title") or ""
+        stats = figure_of(dataset, merged, ax=ax, fig=fig, render_only=True)
+        panel_stats.append(stats)
+        label = str(panel.get("label") or chr(ord("a") + index))
+        panel_labels.append(label)
+        label_artist = ax.text(-0.11, 1.07, label, transform=ax.transAxes, ha="left", va="top",
+                               fontsize=font_size + 1, fontweight="bold", clip_on=False)
+        text_artists.append(label_artist)
+        annotation = str(panel.get("annotation") or "").strip()
+        if annotation:
+            annotation_artist = ax.text(0.98, 0.98, annotation, transform=ax.transAxes, ha="right", va="top",
+                                        fontsize=max(5, font_size - 1), clip_on=False)
+            text_artists.append(annotation_artist)
+        for text in ax.texts:
+            if str(text.get_text()).strip():
+                qa_texts.append((f"{label}:text", text))
+        for role, text in (("title", ax.title), ("xlabel", ax.xaxis.label), ("ylabel", ax.yaxis.label)):
+            if str(text.get_text()).strip():
+                qa_texts.append((f"{label}:{role}", text))
+        for text in list(ax.get_xticklabels()) + list(ax.get_yticklabels()):
+            if str(text.get_text()).strip():
+                tick_texts.append((f"{label}:tick", text))
+        handles, labels = ax.get_legend_handles_labels()
+        for handle, legend_label in zip(handles, labels):
+            if legend_label not in legend_labels:
+                legend_handles.append(handle)
+                legend_labels.append(legend_label)
+        existing = ax.get_legend()
+        if existing is not None:
+            if spec.get("sharedLegend") is True:
+                existing.remove()
+            else:
+                for text in existing.get_texts():
+                    if str(text.get_text()).strip():
+                        qa_texts.append((f"{label}:legend", text))
+        axes_positions.append((row, col, ax.get_position()))
+        x_col = column_by_name(dataset.frame, panel.get("x"))
+        y_col = column_by_name(dataset.frame, panel.get("y"))
+        group_col = column_by_name(dataset.frame, panel.get("group")) if panel.get("group") else None
+        low_col = column_by_name(dataset.frame, panel.get("low")) if panel.get("low") else None
+        high_col = column_by_name(dataset.frame, panel.get("high")) if panel.get("high") else None
+        label_col = column_by_name(dataset.frame, panel.get("labelCol")) if panel.get("labelCol") else None
+        if x_col is not None:
+            columns = list(dict.fromkeys([column for column in [x_col, y_col, group_col, low_col, high_col, label_col] if column is not None]))
+            part = dataset.frame[columns].dropna(subset=[y_col] if y_col is not None else [x_col]).copy()
+            part.insert(0, "panel", label)
+            source_frames.append(part)
+    if len(panels) > len(slots):
+        warnings.append(f"layout {layout} shows {len(slots)} panels; {len(panels) - len(slots)} ignored")
+    if len(set(panel_labels)) != len(panel_labels):
+        warnings.append("panel labels are not unique")
+    if not panel_stats:
+        raise ValueError("no panel could be rendered")
+    if font_size < 5:
+        warnings.append("font size is below 5 pt")
+    if spec.get("sharedLegend") is True and legend_handles:
+        fig.tight_layout(rect=[0, 0.08, 1, 1], pad=0.45)
+        shared_legend = fig.legend(legend_handles, legend_labels, loc="lower center", bbox_to_anchor=(0.5, 0.01),
+                                   ncol=min(4, max(1, len(legend_labels))), frameon=False,
+                                   fontsize=max(5, font_size - 1))
+        for text in shared_legend.get_texts():
+            if str(text.get_text()).strip():
+                qa_texts.append(("shared-legend", text))
+    else:
+        fig.tight_layout(pad=0.45)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    figure_box = fig.bbox
+    clipped = 0
+    for artist in text_artists:
+        box = artist.get_window_extent(renderer=renderer)
+        if box.x0 < -1 or box.y0 < -1 or box.x1 > figure_box.x1 + 1 or box.y1 > figure_box.y1 + 1:
+            clipped += 1
+    if clipped:
+        warnings.append(f"{clipped} panel label/annotation text(s) extend outside the figure")
+    text_boxes = []
+    for text_label, text in qa_texts:
+        try:
+            if not text.get_visible():
+                continue
+            box = text.get_window_extent(renderer=renderer)
+        except Exception:
+            continue
+        if box.width <= 0 or box.height <= 0:
+            continue
+        text_boxes.append((text_label, box))
+    collision_pairs = []
+    for left_index, (left_label, left_box) in enumerate(text_boxes):
+        for right_label, right_box in text_boxes[left_index + 1:]:
+            width = min(left_box.x1, right_box.x1) - max(left_box.x0, right_box.x0)
+            height = min(left_box.y1, right_box.y1) - max(left_box.y0, right_box.y0)
+            if width > 1 and height > 1 and width * height > 3.0:
+                collision_pairs.append(f"{left_label} / {right_label}")
+    if collision_pairs:
+        warnings.append(f"{len(collision_pairs)} text collision(s) detected")
+    tick_boxes = []
+    for text_label, text in tick_texts:
+        try:
+            if text.get_visible():
+                box = text.get_window_extent(renderer=renderer)
+                if box.width > 0 and box.height > 0:
+                    tick_boxes.append((text_label, box))
+        except Exception:
+            continue
+    tick_collisions = 0
+    for left_index, (_, left_box) in enumerate(tick_boxes):
+        for _, right_box in tick_boxes[left_index + 1:]:
+            width = min(left_box.x1, right_box.x1) - max(left_box.x0, right_box.x0)
+            height = min(left_box.y1, right_box.y1) - max(left_box.y0, right_box.y0)
+            if width > 1 and height > 1 and width * height > 3.0:
+                tick_collisions += 1
+    if tick_collisions:
+        warnings.append(f"{tick_collisions} tick-label collision(s) detected")
+    aligned = layout != "hero"
+    if layout != "hero":
+        for column in {item[1] for item in axes_positions}:
+            group = [item[2] for item in axes_positions if item[1] == column]
+            if len(group) > 1:
+                if max(item.x0 for item in group) - min(item.x0 for item in group) > 0.03:
+                    aligned = False
+                if max(item.x1 for item in group) - min(item.x1 for item in group) > 0.03:
+                    aligned = False
+        for row in {item[0] for item in axes_positions}:
+            group = [item[2] for item in axes_positions if item[0] == row]
+            if len(group) > 1:
+                if max(item.y0 for item in group) - min(item.y0 for item in group) > 0.03:
+                    aligned = False
+                if max(item.y1 for item in group) - min(item.y1 for item in group) > 0.03:
+                    aligned = False
+    if not aligned:
+        warnings.append("panel axes are not aligned")
+    qa = {
+        "panelCount": len(panel_stats),
+        "labels": panel_labels,
+        "widthMm": width_mm,
+        "heightMm": height_mm,
+        "fontPt": font_size,
+        "layout": layout,
+        "aligned": aligned,
+        "sharedLegend": spec.get("sharedLegend") is True and bool(legend_handles),
+        "sharedAxes": {"x": shared_x_actual, "y": shared_y_actual},
+        "axisConflicts": axis_conflicts,
+        "clippedText": clipped,
+        "textCollisions": len(collision_pairs),
+        "tickCollisions": tick_collisions,
+        "collisionPairs": collision_pairs[:12],
+        "warnings": warnings,
+    }
+    stats = {
+        "n": sum(item.get("n", 0) for item in panel_stats),
+        "panels": panel_stats,
+        "qa": qa,
+    }
+    fmt = str(spec.get("format") or "svg").lower()
+    if out_path is not None:
+        extension = os.path.splitext(out_path)[1].lower().lstrip(".")
+        if extension in ("svg", "pdf", "png", "tif", "tiff"):
+            fmt = "tiff" if extension == "tif" else extension
+    if fmt not in ("svg", "pdf", "png", "tiff"):
+        raise ValueError("figure format must be svg, pdf, png or tiff")
+    if out_path is not None:
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+        fig.savefig(out_path, format=fmt, dpi=dpi, bbox_inches=None, facecolor="white")
+        source_path = os.path.splitext(out_path)[0] + "-source.csv"
+        if source_frames:
+            pd.concat(source_frames, ignore_index=True).to_csv(source_path, index=False, encoding="utf-8-sig")
+        plt.close(fig)
+        return {
+            "format": fmt, "path": out_path, "sourcePath": source_path,
+            "bytes": os.path.getsize(out_path), "widthMm": width_mm,
+            "heightMm": height_mm, "dpi": dpi, "stats": stats,
+        }
+    buffer = io.BytesIO()
+    fig.savefig(buffer, format=fmt, dpi=dpi, bbox_inches=None, facecolor="white")
+    plt.close(fig)
+    return {
+        "format": fmt, "data": base64.b64encode(buffer.getvalue()).decode("ascii"),
+        "widthMm": width_mm, "heightMm": height_mm, "dpi": dpi, "stats": stats,
+    }
+
+
+def figure_script_of(dataset: Dataset, spec: dict, out_path: str) -> dict:
+    """Write a self-contained reproduction bundle (runner, renderer, spec, data)."""
+    spec = spec if isinstance(spec, dict) else {}
+    panels = spec.get("panels")
+    if not isinstance(panels, list) or len(panels) == 0:
+        panels = [spec]
+    panels = [panel if isinstance(panel, dict) else {} for panel in panels]
+    frames = []
+    for index, panel in enumerate(panels):
+        label = str(panel.get("label") or chr(ord("a") + index))
+        x_col = column_by_name(dataset.frame, panel.get("x"))
+        y_col = column_by_name(dataset.frame, panel.get("y"))
+        group_col = column_by_name(dataset.frame, panel.get("group")) if panel.get("group") else None
+        low_col = column_by_name(dataset.frame, panel.get("low")) if panel.get("low") else None
+        high_col = column_by_name(dataset.frame, panel.get("high")) if panel.get("high") else None
+        label_col = column_by_name(dataset.frame, panel.get("labelCol")) if panel.get("labelCol") else None
+        if x_col is None:
+            continue
+        columns = list(dict.fromkeys([column for column in [x_col, y_col, group_col, low_col, high_col, label_col] if column is not None]))
+        part = dataset.frame[columns].dropna(subset=[y_col] if y_col is not None else [x_col]).copy()
+        part.insert(0, "panel", label)
+        frames.append(part)
+    if not frames:
+        raise ValueError("no panel data to export")
+    bundle = os.path.splitext(out_path)[0] + "-bundle"
+    os.makedirs(bundle, exist_ok=True)
+    data_path = os.path.join(bundle, "source.csv")
+    pd.concat(frames, ignore_index=True).to_csv(data_path, index=False, encoding="utf-8-sig")
+    spec_path = os.path.join(bundle, "figure-spec.json")
+    with open(spec_path, "w", encoding="utf-8") as handle:
+        json.dump(spec, handle, ensure_ascii=False, indent=2)
+    renderer_path = os.path.join(bundle, "renderer.py")
+    source_renderer = os.path.join(os.path.dirname(__file__), "figure_renderer.py")
+    if not os.path.isfile(source_renderer):
+        raise FileNotFoundError("bundled figure_renderer.py is missing")
+    shutil.copyfile(source_renderer, renderer_path)
+    runner_path = os.path.join(bundle, "figure.py")
+    runner = '''#!/usr/bin/env python3
+"""Run the exported Figure Studio bundle."""
+from pathlib import Path
+from renderer import render
+
+if __name__ == "__main__":
+    here = Path(__file__).resolve().parent
+    print(render(here / "figure-spec.json", here / "source.csv", here))
+'''
+    with open(runner_path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(runner)
+    readme_path = os.path.join(bundle, "README.md")
+    with open(readme_path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(
+            "# Figure reproduction bundle\n\n"
+            "This bundle was exported by dsh-data-console Figure Studio.\n\n"
+            "- `figure.py` — runner\n"
+            "- `renderer.py` — frozen standalone renderer\n"
+            "- `figure-spec.json` — figure definition\n"
+            "- `source.csv` — source data (including the `panel` column)\n"
+            "- `QA.md` — generated after running the bundle\n\n"
+            "Run with:\n\n"
+            "```bash\npython figure.py\n```\n\n"
+            "Outputs: `figure.svg`, `figure.pdf`, `figure.png`, `QA.md`.\n"
+            "Requires pandas, numpy and matplotlib.\n"
+        )
+    return {
+        "path": runner_path,
+        "bundlePath": bundle,
+        "dataPath": data_path,
+        "specPath": spec_path,
+        "rendererPath": renderer_path,
+        "readmePath": readme_path,
+        "qaPath": os.path.join(bundle, "QA.md"),
+    }
+
 def chart_of(dataset: Dataset, spec: dict) -> dict:
     """Build a compact chart description; the browser renders it as SVG."""
     frame = dataset.frame
@@ -995,10 +1992,60 @@ def query_of(dataset: Dataset, sql: str, limit: int) -> dict:
     return run_query(ensure_sqlite(dataset), sql, limit)
 
 
+def materialize_of(dataset: Dataset, request: dict) -> dict:
+    """Build a temporary dataset from the current table filter or a SQL query."""
+    sql = request.get("sql")
+    where = request.get("where")
+    if isinstance(sql, str) and sql.strip():
+        ids = request.get("datasets")
+        ids = [item for item in ids if isinstance(item, str)] if isinstance(ids, list) else [dataset.id]
+        try:
+            frame = pd.read_sql_query(sql, connection_for(ids))
+        except (sqlite3.Error, pd.errors.DatabaseError) as error:
+            raise ValueError(f"query error: {error}") from error
+    elif isinstance(where, str) and where.strip():
+        try:
+            frame = pd.read_sql_query(f"SELECT * FROM data WHERE ({where})", connection_for([dataset.id]))
+        except (sqlite3.Error, pd.errors.DatabaseError) as error:
+            raise ValueError(f"filter error: {error}") from error
+    else:
+        frame = dataset.frame.copy()
+    truncated = len(frame) > 200_000
+    if truncated:
+        frame = frame.iloc[:200_000].copy()
+    global COUNTER
+    COUNTER += 1
+    temp_id = f"tmp{COUNTER}"
+    temp = Dataset(temp_id, dataset.path, frame, dataset.sheet, truncated)
+    DATASETS[temp_id] = temp
+    return {
+        "dataset": {
+            "id": temp_id,
+            "path": dataset.path,
+            "name": os.path.basename(dataset.path),
+            "rows": int(len(frame)),
+            "cols": int(len(frame.columns)),
+            "truncated": truncated,
+        },
+        "profile": profile_of(frame),
+    }
+
+
 def handle(request: dict) -> dict:
     op = request.get("op")
     if op == "ping":
-        return {"python": sys.version.split()[0], "pandas": pd.__version__}
+        matplotlib_version = None
+        if importlib.util.find_spec("matplotlib") is not None:
+            try:
+                from importlib.metadata import version
+                matplotlib_version = version("matplotlib")
+            except Exception:
+                matplotlib_version = "unknown"
+        return {
+            "python": sys.version.split()[0],
+            "pandas": pd.__version__,
+            "matplotlib": {"available": matplotlib_version is not None, "version": matplotlib_version},
+        }
     if op == "open":
         path = request.get("path")
         if not isinstance(path, str) or not path:
@@ -1095,11 +2142,38 @@ def handle(request: dict) -> dict:
             raise ValueError("sql is required")
         limit = max(1, min(int(request.get("limit", 50)), MAX_ROWS))
         return run_query(connection_for(ids), sql, limit)
+    if op == "materialize":
+        dataset = DATASETS.get(request.get("dataset"))
+        if dataset is None:
+            raise KeyError("unknown dataset")
+        return materialize_of(dataset, request)
     if op == "chart":
         dataset = DATASETS.get(request.get("dataset"))
         if dataset is None:
             raise KeyError("unknown dataset")
         return chart_of(dataset, request.get("spec") or {})
+    if op == "figure":
+        dataset = DATASETS.get(request.get("dataset"))
+        if dataset is None:
+            raise KeyError("unknown dataset")
+        spec = request.get("spec") or {}
+        if not isinstance(spec, dict):
+            raise ValueError("figure spec must be an object")
+        spec = {**spec, "format": request.get("format") or spec.get("format") or "svg"}
+        if isinstance(spec.get("panels"), list) and len(spec["panels"]) > 0:
+            return figure_document_of(dataset, spec, request.get("path"))
+        return figure_of(dataset, spec, request.get("path"))
+    if op == "figure_script":
+        dataset = DATASETS.get(request.get("dataset"))
+        if dataset is None:
+            raise KeyError("unknown dataset")
+        path = request.get("path")
+        if not isinstance(path, str) or not path:
+            raise ValueError("path is required")
+        spec = request.get("spec") or {}
+        if not isinstance(spec, dict):
+            raise ValueError("figure spec must be an object")
+        return figure_script_of(dataset, spec, path)
     if op == "export":
         dataset = DATASETS.get(request.get("dataset"))
         if dataset is None:

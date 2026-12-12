@@ -9,12 +9,14 @@ exercise every operation the Host relies on.
 """
 
 import json
+import importlib.util
 import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import pandas as pd
 
@@ -96,6 +98,26 @@ class SidecarTests(unittest.TestCase):
             "low": [9.8, 10.2, 10.0, 10.8, 11.2, 10.9, 11.5, 11.8],
             "close": [10.6, 10.3, 10.9, 11.4, 11.3, 11.5, 12.0, 12.2],
         }).to_csv(cls.dir / "prices.csv", index=False)
+        pd.DataFrame({
+            "gene": [f"G{i}" for i in range(12)],
+            "log2fc": [-2.4, -1.5, -1.1, 0.2, 0.4, 1.3, 2.2, 2.8, 0.1, -0.5, 1.7, -1.9],
+            "pvalue": [0.001, 0.02, 0.3, 0.8, 0.5, 0.03, 0.0004, 0.0001, 0.6, 0.2, 0.01, 0.04],
+        }).to_csv(cls.dir / "genes.csv", index=False)
+        pd.DataFrame({
+            "score": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.15, 0.35],
+            "outcome": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1],
+        }).to_csv(cls.dir / "roc.csv", index=False)
+        pd.DataFrame({
+            "study": ["A", "B", "C", "D"],
+            "effect": [0.3, 0.5, 0.1, 0.7],
+            "low": [0.1, 0.2, -0.2, 0.3],
+            "high": [0.5, 0.8, 0.4, 1.1],
+        }).to_csv(cls.dir / "forest.csv", index=False)
+        pd.DataFrame({
+            "time": [1, 2, 3, 4, 5, 6, 7, 8, 2, 4, 6, 8, 1, 3, 5, 7],
+            "event": [1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1],
+            "group": ["A"] * 8 + ["B"] * 8,
+        }).to_csv(cls.dir / "survival.csv", index=False)
 
     @classmethod
     def tearDownClass(cls):
@@ -243,6 +265,83 @@ class SidecarTests(unittest.TestCase):
         })
         self.assertFalse(bad_stock["ok"])
 
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "matplotlib is not installed")
+    def test_scientific_figure(self):
+        dataset_id = self.open("sensor.csv")["dataset"]["id"]
+        spec = {
+            "kind": "bar", "x": "channel", "y": "value", "group": "code",
+            "agg": "mean", "spread": "sem", "showPoints": True,
+            "widthMm": 89, "heightMm": 65, "fontSize": 7,
+        }
+        preview = self.side.ok("figure", dataset=dataset_id, spec=spec, format="svg")
+        self.assertEqual(preview["format"], "svg")
+        self.assertGreater(len(preview["data"]), 1000)
+        self.assertEqual(preview["widthMm"], 89)
+        pdf_path = self.dir / "figure.pdf"
+        exported = self.side.ok("figure", dataset=dataset_id, spec=spec, format="pdf", path=str(pdf_path))
+        self.assertTrue(pdf_path.exists())
+        self.assertTrue(exported["sourcePath"].endswith("-source.csv"))
+        self.assertTrue(pathlib.Path(exported["sourcePath"]).exists())
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "matplotlib is not installed")
+    def test_multi_panel_figure(self):
+        dataset_id = self.open("sensor.csv")["dataset"]["id"]
+        spec = {
+            "layout": "1x2", "widthMm": 183, "heightMm": 75, "fontSize": 7, "sharedLegend": True,
+            "sharedX": True, "sharedY": True,
+            "panels": [
+                {"kind": "bar", "x": "channel", "y": "value", "group": "code", "label": "a", "sigFrom": "A", "sigTo": "B", "sigText": "*"},
+                {"kind": "line", "x": "channel", "y": "value", "group": "code", "label": "b"},
+            ],
+        }
+        preview = self.side.ok("figure", dataset=dataset_id, spec=spec, format="svg")
+        self.assertEqual(preview["stats"]["qa"]["panelCount"], 2)
+        self.assertEqual(preview["stats"]["qa"]["labels"], ["a", "b"])
+        self.assertTrue(preview["stats"]["qa"]["sharedLegend"])
+        self.assertEqual(preview["stats"]["qa"]["sharedAxes"], {"x": True, "y": True})
+        self.assertTrue(preview["stats"]["qa"]["aligned"])
+        self.assertEqual(preview["stats"]["qa"]["clippedText"], 0)
+        self.assertEqual(preview["stats"]["qa"]["textCollisions"], 0)
+        self.assertEqual(preview["stats"]["qa"]["tickCollisions"], 0)
+        pdf_path = self.dir / "multi.pdf"
+        exported = self.side.ok("figure", dataset=dataset_id, spec=spec, format="pdf", path=str(pdf_path))
+        self.assertTrue(pdf_path.exists())
+        source = pathlib.Path(exported["sourcePath"]).read_text(encoding="utf-8-sig")
+        self.assertIn("panel", source.splitlines()[0])
+        self.assertIn("a", source)
+        self.assertIn("b", source)
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "matplotlib is not installed")
+    def test_m3_specialized_figures(self):
+        cases = [
+            ("genes.csv", {"kind": "volcano", "x": "log2fc", "y": "pvalue", "labelCol": "gene"}, "up"),
+            ("roc.csv", {"kind": "roc", "x": "score", "y": "outcome"}, "auc"),
+            ("forest.csv", {"kind": "forest", "x": "effect", "y": "study", "low": "low", "high": "high"}, "effects"),
+            ("survival.csv", {"kind": "survival", "x": "time", "y": "event", "group": "group"}, "medianSurvival"),
+        ]
+        for filename, spec, key in cases:
+            dataset_id = self.open(filename)["dataset"]["id"]
+            spec.update({"widthMm": 89, "heightMm": 65, "fontSize": 7})
+            preview = self.side.ok("figure", dataset=dataset_id, spec=spec, format="svg")
+            self.assertIn(key, preview["stats"])
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "matplotlib is not installed")
+    def test_figure_script_export(self):
+        dataset_id = self.open("genes.csv")["dataset"]["id"]
+        spec = {
+            "kind": "volcano", "x": "log2fc", "y": "pvalue", "labelCol": "gene",
+            "widthMm": 89, "heightMm": 65, "fontSize": 7,
+            "panels": [{"kind": "volcano", "x": "log2fc", "y": "pvalue", "labelCol": "gene", "label": "a"}],
+        }
+        script = self.dir / "repro.py"
+        result = self.side.ok("figure_script", dataset=dataset_id, spec=spec, path=str(script))
+        self.assertTrue(Path(result["path"]).exists())
+        self.assertTrue(Path(result["dataPath"]).exists())
+        self.assertTrue(Path(result["specPath"]).exists())
+        self.assertTrue(Path(result["rendererPath"]).exists())
+        compile(Path(result["path"]).read_text(encoding="utf-8"), result["path"], "exec")
+        compile(Path(result["rendererPath"]).read_text(encoding="utf-8"), result["rendererPath"], "exec")
+
     def test_export_csv_and_xlsx(self):
         dataset_id = self.open("sensor.csv")["dataset"]["id"]
         csv_path = self.dir / "out.csv"
@@ -277,6 +376,17 @@ class SidecarTests(unittest.TestCase):
         page = self.side.ok("preview", dataset=dataset_id, offset=0, limit=5)
         self.assertEqual(len(page["rows"]), 5)
         self.assertEqual(page["total"], 200)
+
+    def test_materialize_filter_and_sql(self):
+        dataset_id = self.open("sensor.csv")["dataset"]["id"]
+        filtered = self.side.ok("materialize", dataset=dataset_id, where="channel = 'A'")
+        self.assertEqual(filtered["profile"]["rows"], 100)
+        self.assertEqual(filtered["dataset"]["rows"], 100)
+        aggregated = self.side.ok("materialize", dataset=dataset_id, sql="SELECT channel, AVG(value) AS mean_value FROM data GROUP BY channel")
+        self.assertEqual(aggregated["dataset"]["rows"], 2)
+        self.assertIn("mean_value", [column["name"] for column in aggregated["profile"]["columns"]])
+        self.side.ok("close", dataset=filtered["dataset"]["id"])
+        self.side.ok("close", dataset=aggregated["dataset"]["id"])
 
     def test_unknown_dataset(self):
         reply = self.side.call("preview", dataset="ds999", offset=0, limit=5)

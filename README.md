@@ -6,16 +6,16 @@
 [![license](https://img.shields.io/github/license/yasaxiwind/dsh-data-console)](LICENSE)
 [![CI](https://github.com/yasaxiwind/dsh-data-console/actions/workflows/ci.yml/badge.svg)](https://github.com/yasaxiwind/dsh-data-console/actions/workflows/ci.yml)
 
-A local data console inside [DeepSeek Harness](https://github.com/deepseek-ai): open a CSV/Excel file from the conversation, inspect it, query it, chart it and export it — and give the agent a small, bounded set of tools over the same data.
+A local data console inside [DeepSeek Harness](https://github.com/deepseek-ai): open a CSV/Excel file from the conversation, inspect it, query it, chart it and export it — and give the agent a small, bounded set of tools over the same data. The **Figure Studio** tab adds publication-oriented, multi-panel figures with SVG/PDF export.
 
 Everything is read on your machine. No dataset is uploaded anywhere.
 
-The companion XLSX editor can send a continuous cell range into this console as
+The companion **`dsh-excel-limited-editor`** XLSX editor can send a continuous cell range into this console as
 a dataset, either separately or appended to a worktable. See
 [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md) for the API, metadata and
 schema rules.
 
-Current release: **1.0.5**.
+Current release: **1.1.0**.
 
 ![Data console: a dataset list, column profile cards, a sortable table and a bar chart](docs/preview.svg)
 
@@ -26,6 +26,8 @@ Current release: **1.0.5**.
 ![Table filtered with a SQL WHERE expression](docs/screenshots/table-filter.jpg)
 
 ![A bar chart drawn from the loaded dataset](docs/screenshots/chart.jpg)
+
+![Figure Studio: a two-panel scientific figure with shared legend and QA controls](docs/screenshots/figure-studio.png)
 
 The screenshots use [examples/regional-sales.csv](examples/regional-sales.csv),
 a synthetic 240-row dataset included in this repository (no real customer data).
@@ -45,7 +47,7 @@ rather than through a separate CLI profile. Restart if the Host asks for it.
 ### From a tarball
 
 ```sh
-dsh plugin --profile <profile> add ./dsh-data-console-1.0.5.tgz
+dsh plugin --profile <profile> add ./dsh-data-console-1.1.0.tgz
 ```
 
 ### From this folder (development)
@@ -69,6 +71,7 @@ the bundled Python runtime.
   - **SQL** — query the loaded table as `data` in an in-memory SQLite database; every other open dataset is available by its id (`ds2`, `ds3`, …) so tables can be joined; results are paged in the panel.
   - **Table filter** — type a SQL `WHERE` expression (`value > 50 and channel = 'A1'`), apply it to the table, sort inside the filtered rows and clear it again.
   - **Charts** — line, area, column, stacked column, combo, pie, doughnut, scatter, bubble, radar, histogram, box, heatmap, waterfall, Pareto, treemap, sunburst, funnel and stock (19 types), computed by the Python sidecar and drawn as SVG (no matplotlib); export the chart as CSV or a 2× PNG.
+  - **Figure Studio** — publication-oriented single- or multi-panel figures: grouped bars with error bars, trend lines, scatter/regression, box plots, heatmaps, volcano plots, ROC, forest plots and Kaplan-Meier curves. It supports journal width presets, SD/SEM/95% CI, raw-point overlays, shared legend/axes, panel labels, optional significance brackets (manual or permutation-based with Bonferroni/Holm/BH correction), a pre-submission QA checklist, SVG/PDF/PNG/TIFF export, source-data CSV, saved figure specs and a self-contained Python reproduction bundle. Figure Studio requires matplotlib as an optional dependency; the rest of the console does not.
   - **Export** — the whole table or a query result as CSV (UTF-8 with BOM) or XLSX.
   - **Sessions** — a dataset opened by a session is listed first for it and tagged *other session* elsewhere; with several datasets open, a tool without an explicit id picks the session's own.
   - **Restore & recent** — the datasets open at shutdown (up to 8) are reopened in the background on the next start, and the last 20 opened files appear under *Recent* in the sidebar (one click to reopen, clearable). Bookkeeping lives in `$DSH_HOME/data-console/datasets.json`; internal selection snapshots are not listed under Recent.
@@ -94,6 +97,7 @@ Tool output is bounded on purpose: the model gets a compact summary, not a full 
   3. the bundled DSH runtime (`$DSH_HOME/dsh-runtimes/*/dependencies/python`);
   4. `python` / `python3` / `py` on `PATH`.
 - DSH 0.2.2-rc.5 or newer.
+- **Figure Studio only:** `matplotlib` in that same Python environment. It is optional; the rest of the data console works without it. `pip install -r requirements-figures.txt`, or install `matplotlib` manually. The Figure tab shows whether it is available.
 
 ## Privacy and safety
 
@@ -114,13 +118,14 @@ Tool output is bounded on purpose: the model gets a compact summary, not a full 
 - Table filters are SQL `WHERE` fragments evaluated on the host; they combine with sorting but do not change the dataset's profile or charts.
 - One Excel selection is limited to 50,000 rows, 200 columns and 200,000 cells. Append requires the same column names and order; a worktable can grow across sends.
 - Charts cap line/bar/combo at 400 points per series, scatter at 1,500, stock at 300 candles, treemap/sunburst at 8 groups × 30 leaves, funnel at 20 stages, heatmaps at 20×12 cells, and box plots at 12 groups.
+- Figure Studio: one to six panels per figure; automatic significance compares up to 20 categories with the control strategy or 12 with all-pairwise; PDF/SVG text stays editable; the reproduction bundle runs independently with pandas/numpy/matplotlib.
 - The Python sidecar exits after 10 minutes idle. Dataset metadata stays in the Host, and the next table/chart/SQL/export call reopens each dataset under its existing id (a deleted file produces a clear error instead of an empty view).
 - In sidebar mode the panel reserves its width by setting `margin-right` on the conversation column; windows narrower than 900 px make it a full-width drawer, and the dataset list collapses into a select plus open buttons.
 - The panel is a frame overlay, not a conversation tab.
 
 ## Tests
 
-- `npm test` — JavaScript syntax checks and the Python sidecar suite (15 protocol tests: open/profile/preview/filter/query/multi-table/read-only/charts/export/truncation/GB18030/reopen/stock/selection helpers).
+- `npm test` — JavaScript syntax checks and the Python sidecar suite (20 protocol tests: open/profile/preview/filter/query/multi-table/read-only/charts/export/truncation/GB18030/reopen/stock/selection, scientific figures and reproduction bundles).
 - `npm run test:routes` — exercises `open`/dedupe/`meta`/`preview`/filter/`query`/`settings`/selection import/append/schema mismatch/snapshot cleanup/`close` against a running Host (18 assertions in the current suite); skips cleanly when the Host is unreachable or no browser-session credentials exist. Set `DSH_WEB_URL` to target another port. Close other GUI tabs of the same Host first: DSH keeps one browser session per authority, and a live tab can invalidate a minted cookie mid-run.
 - `npm run verify:package` — checks the publishable manifest, locales, detail documents, icon, exports and file list.
 - `npm run market:build` — regenerates `market/index.json` (format-1 plugin market index).
@@ -135,9 +140,9 @@ See [RELEASE.md](RELEASE.md) for the npm, GitHub, plugin-market and catalog step
 
 - **npm** — `dsh-data-console` on the public registry (and automatically on the npmmirror mirror for Chinese networks). Install with the commands above.
 - **DSH plugin market index** — [`market/index.json`](market/index.json) is a format-1 index. Host it on any https URL (for example raw GitHub, jsDelivr or GitHub Pages) and add it in **Plugins → Discover → Index sources**:
-  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.0.5/market/index.json`.
+  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.1.0/market/index.json`.
 - **awesome-dsh-plugin catalog** — the curated catalog behind the [dsh-market](https://dshmarket.com) app and [awesome-dsh-plugin.com](https://awesome-dsh-plugin.com); listing there makes the plugin discoverable in the community market.
-- **GitHub Release tarball** — `dsh-data-console-1.0.5.tgz` attached to the `v1.0.5` release, installable with `dsh plugin add ./…tgz`.
+- **GitHub Release tarball** — `dsh-data-console-1.1.0.tgz` attached to the `v1.1.0` release, installable with `dsh plugin add ./…tgz`.
 
 See [RELEASE.md](RELEASE.md) for the exact publish steps.
 

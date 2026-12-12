@@ -1,0 +1,3 @@
+# Optional dependencies for the Figure Studio tab.
+# The rest of dsh-data-console works without matplotlib.
+matplotlib>=3.6

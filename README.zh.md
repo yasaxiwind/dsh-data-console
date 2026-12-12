@@ -6,13 +6,13 @@
 [![license](https://img.shields.io/github/license/yasaxiwind/dsh-data-console)](LICENSE)
 [![CI](https://github.com/yasaxiwind/dsh-data-console/actions/workflows/ci.yml/badge.svg)](https://github.com/yasaxiwind/dsh-data-console/actions/workflows/ci.yml)
 
-在 [DeepSeek Harness](https://github.com/deepseek-ai) 内运行的本地数据工作台：从对话中打开 CSV/Excel 文件，查看数据、查询、绘图并导出，同时给 agent 提供一组有界的本地数据工具。
+在 [DeepSeek Harness](https://github.com/deepseek-ai) 内运行的本地数据工作台：从对话中打开 CSV/Excel 文件，查看数据、查询、绘图并导出，同时给 agent 提供一组有界的本地数据工具。新增 **科研绘图** 标签页，用于论文级单图/多面板图和 SVG/PDF 导出。
 
 数据只在本机读取，不会上传到任何地方。
 
-配套的 XLSX 编辑器可以把一块连续选区发送到数据工作台，作为独立数据集，或纵向追加到一个工作集。接口、元数据和列规则见 [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)。
+配套的 **`dsh-excel-limited-editor`** XLSX 编辑器可以把一块连续选区发送到数据工作台，作为独立数据集，或纵向追加到一个工作集。接口、元数据和列规则见 [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)。
 
-当前版本：**1.0.5**。
+当前版本：**1.1.0**。
 
 ![数据工作台：数据集列表、列画像、可排序表格和柱状图](docs/preview.svg)
 
@@ -23,6 +23,8 @@
 ![使用 SQL WHERE 表达式筛选表格](docs/screenshots/table-filter.jpg)
 
 ![从已加载数据集绘制的柱状图](docs/screenshots/chart.jpg)
+
+![科研绘图：带共享图例和 QA 控制的双面板图](docs/screenshots/figure-studio.png)
 
 截图使用仓库内的合成数据 [examples/regional-sales.csv](examples/regional-sales.csv)（240 行，不含真实客户数据）。
 
@@ -39,7 +41,7 @@ dsh plugin --profile <profile> add dsh-data-console
 ### 从 tarball 安装
 
 ```sh
-dsh plugin --profile <profile> add ./dsh-data-console-1.0.5.tgz
+dsh plugin --profile <profile> add ./dsh-data-console-1.1.0.tgz
 ```
 
 ### 从本目录安装（开发）
@@ -60,6 +62,7 @@ dsh plugin --profile <profile> add ./dsh-data-console-1.0.5.tgz
   - **SQL** — 已加载的表在内存 SQLite 中名为 `data`；其他打开的数据集按 id（`ds2`、`ds3`…）可用，因此可以 JOIN。结果在面板内分页。
   - **表格筛选** — 输入 SQL `WHERE` 表达式（例如 `value > 50 and channel = 'A1'`），应用到表格；筛选结果内仍可排序，也可清除。
   - **图表** — 折线、面积、柱状、堆积柱、组合、饼图、环形、散点、气泡、雷达、直方图、箱线、热力、瀑布、帕累托、树状、旭日、漏斗和股价（共 19 种）。由 Python sidecar 计算，Client 用 SVG 绘制（不依赖 matplotlib）；可导出 CSV 或 2 倍 PNG。
+  - **科研绘图（Figure Studio）** — 论文级单图/多面板：分组柱 + 误差条、趋势线、散点/回归、箱线、热图、火山图、ROC、森林图和 Kaplan-Meier 生存曲线。支持期刊宽度预设、SD/SEM/95% CI、原始点、共享图例/坐标轴、panel 标签、手动或置换检验显著性（Bonferroni/Holm/BH 校正）、投稿前 QA 清单、SVG/PDF/PNG/TIFF 导出、source data CSV、figure spec 保存/载入和独立 Python 复现包。Figure Studio 需要可选的 matplotlib；其余功能不依赖它。
   - **导出** — 整张表或 SQL 查询结果导出为 CSV（UTF-8 带 BOM）或 XLSX。
   - **会话** — 某个会话打开的数据集在该会话中排在最前；在其他会话中标记为 **其他会话**。同时打开多个数据集时，未显式指定 id 的工具会优先选择当前会话的数据集。
   - **恢复与最近打开** — 关闭时打开的数据集（最多 8 个）会在下次启动时后台恢复；最近打开的 20 个文件列在侧栏，可一键重开、可清空。记录保存在 `$DSH_HOME/data-console/datasets.json`；内部选区快照不会出现在「最近打开」。
@@ -85,6 +88,7 @@ dsh plugin --profile <profile> add ./dsh-data-console-1.0.5.tgz
   3. 自带 DSH 运行时（`$DSH_HOME/dsh-runtimes/*/dependencies/python`）；
   4. `PATH` 上的 `python` / `python3` / `py`。
 - DSH 0.2.2-rc.5 或更新版本。
+- **仅科研绘图需要：**同一 Python 环境中的 `matplotlib`。它是可选依赖，缺失不影响 CSV/Excel/SQL/探索图表；可用 `pip install -r requirements-figures.txt` 安装。科研绘图页会显示是否可用。
 
 ## 隐私与安全
 
@@ -105,13 +109,14 @@ dsh plugin --profile <profile> add ./dsh-data-console-1.0.5.tgz
 - 表格筛选是 Host 上执行的 SQL `WHERE` 片段；它与排序组合，但不会改变数据集画像或图表。
 - 单个 Excel 选区限制为 50,000 行、200 列、200,000 个单元格。追加要求列名和顺序一致；工作集可跨多次发送增长。
 - 图表上限：折线/柱状/组合每系列 400 点，散点 1,500 点，股价 300 根蜡烛，树状/旭日 8 组 × 30 叶，漏斗 20 阶段，热力 20×12 格，箱线 12 组。
+- 科研绘图：单图最多 6 个 panel；自动显著性 control 策略最多 20 个类别，all-pairs 最多 12 个；SVG/PDF 文字保持可编辑；复现包可独立用 pandas/numpy/matplotlib 运行。
 - Python sidecar 空闲 10 分钟后退出。数据集元数据仍保留在 Host；下一次表格/图表/SQL/导出会按原 id 重新打开（文件已删除时会给出明确错误，而不是空视图）。
 - 侧栏模式通过在对话列上设置 `margin-right` 预留宽度；窗口窄于 900 px 时变成全宽抽屉，数据集列表折叠为下拉框和打开按钮。
 - 面板是框架浮层，不是对话标签页。
 
 ## 测试
 
-- `npm test` — JavaScript 语法检查和 Python sidecar 测试（15 个协议测试：打开/画像/预览/筛选/查询/多表/只读/图表/导出/截断/GB18030/重开/股价/选区辅助）。
+- `npm test` — JavaScript 语法检查和 Python sidecar 测试（20 个协议测试：打开/画像/预览/筛选/查询/多表/只读/图表/导出/截断/GB18030/重开/股价/选区、科研绘图和复现包）。
 - `npm run test:routes` — 对运行中的 Host 测试 `open`/去重/`meta`/`preview`/筛选/`query`/`settings`/选区导入/追加/列不匹配/快照清理/`close`（当前 18 条断言）；Host 不可达或没有浏览器会话凭据时会跳过。可用 `DSH_WEB_URL` 指定其他端口。运行前先关闭同一 Host 的其他 GUI 标签页：DSH 每个 authority 只保留一个浏览器会话，活跃标签页可能让新签发的 cookie 失效。
 - `npm run verify:package` — 检查发布清单、locale、详情文档、图标、exports 和文件列表。
 - `npm run market:build` — 重新生成 `market/index.json`（format-1 插件市场索引）。
@@ -126,9 +131,9 @@ npm、GitHub、插件市场和目录的步骤见 [RELEASE.md](RELEASE.md)。变�
 
 - **npm** — 公共 registry 上的 `dsh-data-console`（中文网络会自动走 npmmirror 镜像），用上面的命令安装。
 - **DSH 插件市场索引** — [`market/index.json`](market/index.json) 是 format-1 索引。可托管在任意 https 地址（raw GitHub、jsDelivr 或 GitHub Pages），然后在 **插件 → 发现 → Index sources** 添加：
-  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.0.5/market/index.json`。
+  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.1.0/market/index.json`。
 - **awesome-dsh-plugin 目录** — [dsh-market](https://dshmarket.com) 和 [awesome-dsh-plugin.com](https://awesome-dsh-plugin.com) 使用的社区目录；收录后更容易在市场中被发现。
-- **GitHub Release tarball** — `dsh-data-console-1.0.5.tgz`，附在 `v1.0.5` Release 上，可用 `dsh plugin add ./…tgz` 安装。
+- **GitHub Release tarball** — `dsh-data-console-1.1.0.tgz`，附在 `v1.1.0` Release 上，可用 `dsh plugin add ./…tgz` 安装。
 
 具体发布步骤见 [RELEASE.md](RELEASE.md)。
 

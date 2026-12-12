@@ -70,6 +70,7 @@ const DATASETS_PATH = join(dshHome(), 'data-console', 'datasets.json')
 /** Dropped/selected files are copied here so the sidecar gets a real path. */
 const UPLOAD_DIR = join(dshHome(), 'data-console', 'cache')
 const SELECTION_DIR = join(dshHome(), 'data-console', 'selections')
+const FIGURES_DIR = join(dshHome(), 'data-console', 'figures')
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 const MAX_SELECTION_ROWS = 50_000
 const MAX_SELECTION_COLS = 200
@@ -988,6 +989,189 @@ export function apply(ctx, config) {
     }, 180_000)
   }
 
+  /**
+   * Materialize the figure source (current table filter or SQL result).
+   * @param {object} record - base dataset record.
+   * @param {object | null} source - figure source descriptor.
+   * @returns {Promise<{id: string, temporary: boolean, profile?: object, dataset?: object}>} source.
+   */
+  async function resolveFigureSource(record, source) {
+    await ensureDatasetLive(record)
+    if (source === null || source === undefined || source.kind === 'dataset') {
+      return { id: record.id, temporary: false }
+    }
+    if (source.kind === 'sql' && typeof source.sql === 'string' && source.sql.trim() !== '') {
+      await ensureAllDatasetsLive()
+      const result = await sidecar.call('materialize', {
+        dataset: record.id,
+        datasets: datasetIdsFor(record),
+        sql: source.sql,
+      }, 180_000)
+      return { id: result.dataset.id, temporary: true, profile: result.profile, dataset: result.dataset }
+    }
+    if (source.kind === 'table' && typeof source.where === 'string' && source.where.trim() !== '') {
+      const result = await sidecar.call('materialize', {
+        dataset: record.id,
+        where: source.where,
+      }, 180_000)
+      return { id: result.dataset.id, temporary: true, profile: result.profile, dataset: result.dataset }
+    }
+    return { id: record.id, temporary: false }
+  }
+
+  /**
+   * Close a temporary figure source.
+   * @param {{id: string, temporary: boolean}} source - resolved source.
+   * @returns {Promise<void>}
+   */
+  async function closeFigureSource(source) {
+    if (source.temporary) {
+      try {
+        await sidecar.call('close', { dataset: source.id }, 10_000)
+      } catch {
+        // A stale temporary dataset is harmless; the sidecar restart clears it.
+      }
+    }
+  }
+
+  /**
+   * Render one scientific figure preview or write an export file.
+   * @param {object} record - dataset record.
+   * @param {object} spec - figure spec.
+   * @param {string} format - svg, pdf, png or tiff.
+   * @param {string | undefined} path - optional target path.
+   * @param {string} base - base directory for a relative target.
+   * @param {object | null} source - table filter or SQL source.
+   * @returns {Promise<object>} sidecar figure result.
+   */
+  async function figureOf(record, spec, format, path, base, source) {
+    const fmt = String(format ?? 'svg').toLowerCase()
+    if (!['svg', 'pdf', 'png', 'tiff'].includes(fmt)) throw new Error('figure format must be svg, pdf, png or tiff')
+    const resolved = await resolveFigureSource(record, source)
+    try {
+      const stem = safeName(spec?.name || source?.label || record.name.replace(/\.[^.]+$/, '') || 'figure')
+      const target = path !== undefined && String(path).trim() !== ''
+        ? resolvePath(String(path), base)
+        : join(lastDir, `${stem}-figure-${stamp()}.${fmt}`)
+      const result = await sidecar.call('figure', {
+        dataset: resolved.id,
+        spec: { ...spec, format: fmt },
+        format: fmt,
+        path: target,
+      }, 180_000)
+      lastDir = dirname(result.path)
+      return result
+    } finally {
+      await closeFigureSource(resolved)
+    }
+  }
+
+  /**
+   * Write a standalone Python reproduction script for a figure.
+   * @param {object} record - dataset record.
+   * @param {object} spec - figure document spec.
+   * @param {string} base - base directory for the output.
+   * @param {object | null} source - table filter or SQL source.
+   * @returns {Promise<object>} sidecar script result.
+   */
+  async function figureScriptOf(record, spec, base, source) {
+    const resolved = await resolveFigureSource(record, source)
+    try {
+      const stem = safeName(spec?.name || source?.label || record.name.replace(/\.[^.]+$/, '') || 'figure')
+      const target = join(lastDir, `${stem}-figure-script-${stamp()}.py`)
+      const result = await sidecar.call('figure_script', {
+        dataset: resolved.id,
+        spec,
+        path: target,
+      }, 180_000)
+      lastDir = dirname(result.path)
+      return result
+    } finally {
+      await closeFigureSource(resolved)
+    }
+  }
+
+  /**
+   * Run an exported reproduction bundle once and verify its outputs.
+   * @param {string} path - bundle runner path.
+   * @returns {object} validation result.
+   */
+  function validateFigureBundle(path) {
+    const script = resolvePath(String(path ?? ''), lastDir)
+    if (extname(script).toLowerCase() !== '.py') throw new Error('expected a bundle runner (.py)')
+    const directory = dirname(script)
+    if (!existsSync(script)) throw new Error(`bundle runner not found: ${script}`)
+    const python = pythonOf()
+    if (python === null) throw new Error('no Python with pandas is available')
+    const started = Date.now()
+    const run = spawnSync(python, [script], {
+      cwd: directory,
+      timeout: 120_000,
+      encoding: 'utf8',
+      windowsHide: true,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+    })
+    const outputs = ['figure.svg', 'figure.pdf', 'figure.png', 'QA.md'].filter(name => existsSync(join(directory, name)))
+    return {
+      ok: run.status === 0 && outputs.length === 4,
+      exitCode: run.status,
+      durationMs: Date.now() - started,
+      outputs,
+      stderr: String(run.stderr ?? '').slice(-2000),
+      stdout: String(run.stdout ?? '').slice(-1000),
+    }
+  }
+
+  /**
+   * Save a figure spec under the data-console state directory.
+   * @param {string} name - display name.
+   * @param {object} spec - figure spec.
+   * @returns {object} saved id, name and path.
+   */
+  function saveFigure(name, spec) {
+    if (spec === null || typeof spec !== 'object') throw new Error('figure spec must be an object')
+    const label = safeName(name || spec.name || 'Figure')
+    const id = `fig-${stamp()}-${createHash('sha1').update(JSON.stringify(spec)).digest('hex').slice(0, 6)}`
+    mkdirSync(FIGURES_DIR, { recursive: true })
+    const path = join(FIGURES_DIR, `${id}.json`)
+    writeFileSync(path, `${JSON.stringify({ id, name: label, spec, updatedAt: Date.now() }, null, 2)}\n`, 'utf8')
+    return { id, name: label, path }
+  }
+
+  /**
+   * List saved figure specs, newest first.
+   * @returns {object[]} figure summaries.
+   */
+  function listFigures() {
+    if (!existsSync(FIGURES_DIR)) return []
+    return readdirSync(FIGURES_DIR)
+      .filter(entry => entry.endsWith('.json'))
+      .map((entry) => {
+        const path = join(FIGURES_DIR, entry)
+        try {
+          const data = JSON.parse(readFileSync(path, 'utf8'))
+          return { id: data.id ?? entry.replace(/\.json$/, ''), name: data.name ?? 'Figure', updatedAt: data.updatedAt ?? statSync(path).mtimeMs }
+        } catch {
+          return null
+        }
+      })
+      .filter(Boolean)
+      .sort((left, right) => right.updatedAt - left.updatedAt)
+      .slice(0, 40)
+  }
+
+  /**
+   * Read one saved figure spec.
+   * @param {string} id - figure id.
+   * @returns {object} saved figure document.
+   */
+  function loadFigure(id) {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9._-]+$/.test(id)) throw new Error('invalid figure id')
+    const path = join(FIGURES_DIR, `${id}.json`)
+    if (!existsSync(path)) throw new Error(`figure not found: ${id}`)
+    return JSON.parse(readFileSync(path, 'utf8'))
+  }
+
   // ---------------------------------------------------------------- tools
 
   ctx.tools.register(defineTool({
@@ -1345,6 +1529,100 @@ export function apply(ctx, config) {
         await ensureDatasetLive(record)
         return await sidecar.call('chart', { dataset: record.id, spec: body.spec ?? {} }, 180_000)
       }),
+    },
+    {
+      path: '/api/data-console/figure/render',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => {
+        const body = await request.json()
+        const record = pickDataset(body.dataset, body.sessionId ?? null)
+        const resolved = await resolveFigureSource(record, body.source ?? null)
+        try {
+          return await sidecar.call('figure', {
+            dataset: resolved.id,
+            spec: { ...(body.spec ?? {}), format: 'svg' },
+            format: 'svg',
+          }, 180_000)
+        } finally {
+          await closeFigureSource(resolved)
+        }
+      }),
+    },
+    {
+      path: '/api/data-console/figure/capabilities',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: route(async () => {
+        const reply = await sidecar.call('ping', {}, 30_000)
+        return reply
+      }),
+    },
+    {
+      path: '/api/data-console/figure/source',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => {
+        const body = await request.json()
+        const record = pickDataset(body.dataset, body.sessionId ?? null)
+        const resolved = await resolveFigureSource(record, body.source ?? null)
+        try {
+          const profile = resolved.profile ?? await sidecar.call('profile', { dataset: resolved.id })
+          return { profile, dataset: resolved.dataset ?? { id: resolved.id, name: record.name } }
+        } finally {
+          await closeFigureSource(resolved)
+        }
+      }),
+    },
+    {
+      path: '/api/data-console/figure/export',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => {
+        const body = await request.json()
+        const record = pickDataset(body.dataset, body.sessionId ?? null)
+        return await figureOf(record, body.spec ?? {}, body.format ?? 'svg', body.path, lastDir, body.source ?? null)
+      }),
+    },
+    {
+      path: '/api/data-console/figure/script',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => {
+        const body = await request.json()
+        const record = pickDataset(body.dataset, body.sessionId ?? null)
+        return await figureScriptOf(record, body.spec ?? {}, lastDir, body.source ?? null)
+      }),
+    },
+    {
+      path: '/api/data-console/figure/validate',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => {
+        const body = await request.json()
+        return validateFigureBundle(body.path)
+      }),
+    },
+    {
+      path: '/api/data-console/figure/save',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => {
+        const body = await request.json()
+        return saveFigure(body.name, body.spec)
+      }),
+    },
+    {
+      path: '/api/data-console/figure/list',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: route(async () => ({ figures: listFigures() })),
+    },
+    {
+      path: '/api/data-console/figure/load',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => loadFigure(new URL(request.url).searchParams.get('id'))),
     },
     {
       path: '/api/data-console/export',

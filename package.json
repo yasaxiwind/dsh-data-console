@@ -1,7 +1,7 @@
 {
   "name": "dsh-data-console",
-  "version": "1.0.5",
-  "description": "Local data console for DeepSeek Harness: CSV/Excel, Excel selection import, column profiles, SQL, 19 chart types, exports and bounded agent tools.",
+  "version": "1.1.0",
+  "description": "Local data console for DeepSeek Harness: CSV/Excel, Excel selection import, column profiles, SQL, 19 exploratory charts, a publication-oriented Figure Studio, exports and bounded agent tools.",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -11,6 +11,8 @@
     "excel",
     "sql",
     "charts",
+    "scientific-figures",
+    "matplotlib",
     "pandas",
     "data-analysis"
   ],
@@ -51,6 +53,8 @@
     "index.js",
     "client.js",
     "py/sidecar.py",
+    "py/figure_renderer.py",
+    "requirements-figures.txt",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",

@@ -1,7 +1,10 @@
-﻿# Release checklist
+# Release checklist
 
 Everything below runs from this directory. Nothing here publishes on its own;
 the steps that upload are marked **publish**.
+
+Companion plugin for Excel selection import: **`dsh-excel-limited-editor`**.
+Its selection API is documented in `docs/SELECTION-IMPORT.md`.
 
 ## 0. One-time metadata
 
@@ -25,22 +28,22 @@ npm run market:build
 ## 1. Checks
 
 ```sh
-npm test                 # syntax + 15 sidecar tests
+npm test                 # syntax + 20 sidecar tests
 npm run verify:package   # manifest, locales, detail docs, icon, exports, files
 npm run release:check    # both of the above
 npm pack --dry-run       # exact file list that would be published
 ```
 
-Requirements: Node.js 20+ and Python 3.10+ with `pandas` and `openpyxl`
+Requirements: Node.js 20+ and Python 3.10+ with `pandas` and `openpyxl`; Figure Studio tests additionally install `matplotlib` from `requirements-figures.txt`. matplotlib stays optional at runtime: without it the Figure tab reports the missing dependency and the rest of the console keeps working.
 (the bundled DSH runtime works too). `test:routes` additionally needs a running
 Host and a browser session cookie; it is not part of `release:check`.
 
 Review the `npm pack --dry-run` list:
 
-- included: `index.js`, `client.js`, `py/sidecar.py`, `test` **not** included,
+- included: `index.js`, `client.js`, `py/sidecar.py`, `py/figure_renderer.py`, `requirements-figures.txt`, `test` **not** included,
   `py/__pycache__` **not** included, `cordis.patch.yml`, `locale/*.json`,
   `docs/*`, `icon.svg`, `README.md`, `README.zh.md`, `LICENSE`, `CHANGELOG.md`;
-- no `browser-screenshots/`, `scratch/`, `market/` or `*.tgz`.
+- no `browser-screenshots/`, `scratch/` or `*.tgz`.
 
 ## 2. Version
 
@@ -67,7 +70,7 @@ and add `publishConfig.access` (already set to `public`).
 In a clean DSH profile (not the development link):
 
 ```sh
-dsh plugin --profile <profile> add dsh-data-console@1.0.5
+dsh plugin --profile <profile> add dsh-data-console@1.1.0
 ```
 
 or **Settings → Plugins → + Add plugin** in the desktop app and enter the package
@@ -79,14 +82,14 @@ Uninstall the test copy afterwards.
 ```sh
 git init
 git add .
-git commit -m "dsh-data-console 1.0.5"
+git commit -m "dsh-data-console 1.1.0"
 git branch -M main
 git remote add origin git@github.com:yasaxiwind/dsh-data-console.git
 git push -u origin main
-git tag v1.0.5 && git push origin v1.0.5
+git tag v1.1.0 && git push origin v1.1.0
 ```
 
-Create a GitHub Release for `v1.0.5` and attach `dsh-data-console-1.0.5.tgz`
+Create a GitHub Release for `v1.1.0` and attach `dsh-data-console-1.1.0.tgz`
 from step 2. The tag also triggers `.github/workflows/release.yml`, which
 publishes to npm when the `NPM_TOKEN` secret exists.
 
@@ -95,7 +98,7 @@ publishes to npm when the `NPM_TOKEN` secret exists.
 - **Self-hosted DSH index**: `market/index.json` is a format-1 plugin market
   index. Host it at any https URL (raw GitHub, jsDelivr, GitHub Pages) and add it
   under **Plugins → Discover → Index sources**. jsDelivr form:
-  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.0.5/market/index.json`
+  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.1.0/market/index.json`
 - **awesome-dsh-plugin catalog**: open a PR to
   <https://github.com/awesome-dsh-plugin/awesome-dsh-plugin> that adds exactly
   one file, `data/plugins/yasaxiwind__dsh-data-console.yml`:
@@ -120,7 +123,7 @@ publishes to npm when the `NPM_TOKEN` secret exists.
 - `registry.npmmirror.com` mirrors npm automatically; Chinese users can install
   through it without extra work.
 - jsDelivr and unpkg serve the published files for docs and the market index:
-  `https://cdn.jsdelivr.net/npm/dsh-data-console@1.0.5/`.
+  `https://cdn.jsdelivr.net/npm/dsh-data-console@1.1.0/`.
 - A private/team registry (Verdaccio, GitHub Packages, GitLab Package Registry)
   uses the same tarball, e.g. `npm publish --registry https://npm.pkg.github.com`
   after setting the package scope.

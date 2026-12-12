@@ -84,6 +84,118 @@ const MAX_UPLOAD_MB = 100
       chartFunnel: '漏斗图',
       chartSunburst: '旭日图',
       chartStock: '股价图',
+      figure: '科研绘图',
+      sendToFigure: '发送到科研绘图',
+      figureSourceLabel: '数据源',
+      figureSourceDataset: '使用数据集',
+      figureSourceTable: '使用表格筛选',
+      figureSourceSql: '使用 SQL 结果',
+      figureEnv: '渲染环境',
+      figureEnvMissing: 'matplotlib 未安装；科研绘图不可用',
+      figureEnvInstall: '请在 DSH 的 Python 环境安装 matplotlib',
+      figureKind: '图型',
+      figureBar: '分组柱 + 误差',
+      figureLine: '趋势线 + 置信带',
+      figureScatter: '散点 + 回归',
+      figureBox: '箱线 + 散点',
+      figureHeatmap: '热图 / z-score',
+      figureVolcano: '火山图',
+      figureRoc: 'ROC 曲线',
+      figureForest: '森林图',
+      figureSurvival: '生存曲线',
+      figureLog2Fc: 'log2FC',
+      figurePValue: 'p 值',
+      figureScore: '评分',
+      figureOutcome: '结局 (0/1)',
+      figureTime: '时间',
+      figureEvent: '事件 (1=事件)',
+      figureEffect: '效应量',
+      figureLow: 'CI 下限',
+      figureHigh: 'CI 上限',
+      figureLabelColumn: '标签列',
+      figureThresholdP: 'p 阈值',
+      figureThresholdFc: '|log2FC| 阈值',
+      figureNullValue: '参考线',
+      figureAgg: '统计量',
+      figureSpread: '误差',
+      figureSpreadNone: '不显示',
+      figureSd: 'SD',
+      figureSem: 'SEM',
+      figureCi: '95% CI',
+      figurePoints: '显示原始点',
+      figureSharedLegend: '共享图例',
+      figureSharedX: '共享 X 轴',
+      figureSharedY: '共享 Y 轴',
+      figureSigFrom: '比较起点',
+      figureSigTo: '比较终点',
+      figureSigText: '显著性标注',
+      figureSigAuto: '自动显著性',
+      figureSigStrategy: '比较策略',
+      figureSigControl: '对照组',
+      figureSigAll: '所有两两比较',
+      figureSigAdjust: '多重比较',
+      figureAutoSig: '自动显著性：{significant}/{tests} 对',
+      figureAutoSigMeta: '策略 {strategy} · 校正 {adjust}',
+      figureAutoSigLimited: '自动显著性只比较了部分类别',
+      figureZscore: '按列 z-score',
+      figurePreset: '版面预设',
+      figureLayout: '版式',
+      figurePanel: 'Panel',
+      figureAddPanel: '添加 panel',
+      figureRemovePanel: '删除当前 panel',
+      figureHiddenPanels: '{n} 个 panel 超出当前版式，未显示',
+      figureAnnotation: '标注',
+      figureQA: '{n} 个 panel · 标签 {labels}',
+      figureQAStatus: '对齐 {aligned} · 共享图例 {legend} · 越界文字 {clipped} · 重叠 {collisions} · 刻度重叠 {ticks}',
+      figureNatureSingle: 'Nature 单栏 89 mm',
+      figureNatureDouble: 'Nature 双栏 183 mm',
+      figureScienceSingle: 'Science 单栏 85 mm',
+      figureIeeeDouble: 'IEEE 双栏 180 mm',
+      figureCustom: '自定义',
+      figureWidth: '宽 (mm)',
+      figureHeight: '高 (mm)',
+      figureFontSize: '字号 (pt)',
+      figureDpi: '位图 dpi',
+      figureTitle: '标题（可选）',
+      figureName: '图版名',
+      figureClaim: '一句话结论（可选）',
+      figureGenerate: '生成预览',
+      figureExportSvg: '导出 SVG',
+      figureExportPdf: '导出 PDF',
+      figureExportPng: '导出 PNG',
+      figureExportTiff: '导出 TIFF 600 dpi',
+      figureExportScript: '导出复现包',
+      figureScript: '复现包',
+      figureBundleValidation: '复现包验收',
+      figureBundleOk: '复现包运行通过',
+      figureBundleFailed: '复现包运行失败',
+      figureExportQa: '导出 QA 报告',
+      figureQa: 'QA 报告',
+      figureQaChecklist: '投稿前检查',
+      figureQaManual: '人工确认',
+      figureQaReady: 'QA 就绪',
+      figureQaDraft: 'QA 未完成',
+      figureQaItemClaim: '已填写一句话结论',
+      figureQaItemRoles: '已确认每个 panel 的证据角色',
+      figureQaItemStats: '已确认统计检验/误差条定义',
+      figureQaItemExclusions: '已确认排除规则',
+      figureQaItemColorblind: '已检查色盲友好性',
+      figureQaItemIntegrity: '已检查图像完整性',
+      figureQaItemJournal: '已核对目标期刊要求',
+      figureQaItemSource: 'source data / 导出文件齐全',
+      figureSave: '保存图版',
+      figureSaved: '图版已保存',
+      figureLoad: '载入图版',
+      figureNoSaved: '暂无已保存图版',
+      figureSource: '源数据',
+      figureSpecPath: '图版规格',
+      figureStats: 'n = {n} · {kind} · {spread}',
+      figureSize: '{w} × {h} mm · {pt} pt',
+      figurePreview: '预览',
+      figureEmpty: '选好列后点「生成预览」',
+      figureHint: 'SVG/PDF 保持矢量文字；PNG/TIFF 用于预览或期刊位图要求。',
+      figureFromChart: '从当前图表带入',
+      figureLoading: '渲染中…',
       chartX: 'X 轴',
       chartY: 'Y 轴',
       chartBarValue: '柱值',
@@ -220,6 +332,118 @@ const MAX_UPLOAD_MB = 100
       chartFunnel: 'Funnel',
       chartSunburst: 'Sunburst',
       chartStock: 'Stock',
+      figure: 'Figure',
+      sendToFigure: 'Send to Figure Studio',
+      figureSourceLabel: 'Data source',
+      figureSourceDataset: 'Use dataset',
+      figureSourceTable: 'Use table filter',
+      figureSourceSql: 'Use SQL result',
+      figureEnv: 'Render environment',
+      figureEnvMissing: 'matplotlib is not installed; Figure Studio is unavailable',
+      figureEnvInstall: 'Install matplotlib in the DSH Python environment',
+      figureKind: 'Figure type',
+      figureBar: 'Grouped bar + error',
+      figureLine: 'Trend + CI',
+      figureScatter: 'Scatter + regression',
+      figureBox: 'Box + points',
+      figureHeatmap: 'Heatmap / z-score',
+      figureVolcano: 'Volcano plot',
+      figureRoc: 'ROC curve',
+      figureForest: 'Forest plot',
+      figureSurvival: 'Survival curve',
+      figureLog2Fc: 'log2FC',
+      figurePValue: 'p value',
+      figureScore: 'Score',
+      figureOutcome: 'Outcome (0/1)',
+      figureTime: 'Time',
+      figureEvent: 'Event (1=event)',
+      figureEffect: 'Effect',
+      figureLow: 'CI low',
+      figureHigh: 'CI high',
+      figureLabelColumn: 'Label column',
+      figureThresholdP: 'p threshold',
+      figureThresholdFc: '|log2FC| threshold',
+      figureNullValue: 'Null line',
+      figureAgg: 'Statistic',
+      figureSpread: 'Spread',
+      figureSpreadNone: 'None',
+      figureSd: 'SD',
+      figureSem: 'SEM',
+      figureCi: '95% CI',
+      figurePoints: 'Show raw points',
+      figureSharedLegend: 'Shared legend',
+      figureSharedX: 'Shared X axis',
+      figureSharedY: 'Shared Y axis',
+      figureSigFrom: 'Compare from',
+      figureSigTo: 'Compare to',
+      figureSigText: 'Significance label',
+      figureSigAuto: 'Automatic significance',
+      figureSigStrategy: 'Comparison',
+      figureSigControl: 'Control',
+      figureSigAll: 'All pairwise',
+      figureSigAdjust: 'Multiple testing',
+      figureAutoSig: 'Automatic significance: {significant}/{tests} pairs',
+      figureAutoSigMeta: 'Strategy {strategy} · adjustment {adjust}',
+      figureAutoSigLimited: 'Automatic significance compared only a subset of categories',
+      figureZscore: 'Column z-score',
+      figurePreset: 'Layout preset',
+      figureLayout: 'Layout',
+      figurePanel: 'Panel',
+      figureAddPanel: 'Add panel',
+      figureRemovePanel: 'Remove current panel',
+      figureHiddenPanels: '{n} panel(s) exceed the current layout and are hidden',
+      figureAnnotation: 'Annotation',
+      figureQA: '{n} panel(s) · labels {labels}',
+      figureQAStatus: 'Aligned {aligned} · shared legend {legend} · clipped text {clipped} · overlaps {collisions} · tick overlaps {ticks}',
+      figureNatureSingle: 'Nature single 89 mm',
+      figureNatureDouble: 'Nature double 183 mm',
+      figureScienceSingle: 'Science single 85 mm',
+      figureIeeeDouble: 'IEEE double 180 mm',
+      figureCustom: 'Custom',
+      figureWidth: 'Width (mm)',
+      figureHeight: 'Height (mm)',
+      figureFontSize: 'Font (pt)',
+      figureDpi: 'Bitmap dpi',
+      figureTitle: 'Title (optional)',
+      figureName: 'Figure name',
+      figureClaim: 'One-sentence claim (optional)',
+      figureGenerate: 'Render preview',
+      figureExportSvg: 'Export SVG',
+      figureExportPdf: 'Export PDF',
+      figureExportPng: 'Export PNG',
+      figureExportTiff: 'Export TIFF 600 dpi',
+      figureExportScript: 'Export bundle',
+      figureScript: 'Reproduction bundle',
+      figureBundleValidation: 'Bundle validation',
+      figureBundleOk: 'Bundle run passed',
+      figureBundleFailed: 'Bundle run failed',
+      figureExportQa: 'Export QA report',
+      figureQa: 'QA report',
+      figureQaChecklist: 'Pre-submission checklist',
+      figureQaManual: 'Manual confirmation',
+      figureQaReady: 'QA ready',
+      figureQaDraft: 'QA incomplete',
+      figureQaItemClaim: 'One-sentence claim recorded',
+      figureQaItemRoles: 'Each panel role confirmed',
+      figureQaItemStats: 'Statistical test/error definition confirmed',
+      figureQaItemExclusions: 'Exclusion rules confirmed',
+      figureQaItemColorblind: 'Color-blind safety checked',
+      figureQaItemIntegrity: 'Image integrity checked',
+      figureQaItemJournal: 'Journal requirements checked',
+      figureQaItemSource: 'Source data/export files complete',
+      figureSave: 'Save figure',
+      figureSaved: 'Figure saved',
+      figureLoad: 'Load figure',
+      figureNoSaved: 'No saved figures',
+      figureSource: 'Source data',
+      figureSpecPath: 'Figure spec',
+      figureStats: 'n = {n} · {kind} · {spread}',
+      figureSize: '{w} × {h} mm · {pt} pt',
+      figurePreview: 'Preview',
+      figureEmpty: 'Choose columns, then Render preview',
+      figureHint: 'SVG/PDF keep vector text; PNG/TIFF are for previews or bitmap requirements.',
+      figureFromChart: 'Use current chart',
+      figureLoading: 'Rendering…',
       chartX: 'X axis',
       chartY: 'Y axis',
       chartBarValue: 'Bar value',
@@ -398,6 +622,34 @@ const MAX_UPLOAD_MB = 100
         saved: null,
         hidden: [],
       },
+      figure: {
+        spec: {
+          kind: 'bar', x: '', y: '', group: '', low: '', high: '', labelCol: '',
+          thresholdP: 0.05, thresholdFc: 1, nullValue: 0,
+          sigFrom: '', sigTo: '', sigText: '', sigMode: 'manual', sigStrategy: 'control', sigControl: '', sigAdjust: 'none',
+          sharedLegend: false, sharedX: false, sharedY: false,
+          qaManual: { claim: false, roles: false, stats: false, exclusions: false, colorblind: false, integrity: false, journal: false, source: false },
+          agg: 'mean', spread: 'sem',
+          showPoints: true, zscore: false, widthMm: 89, heightMm: 65,
+          fontSize: 7, dpi: 600, title: '', name: 'Figure 1', claim: '', preset: 'nature-single',
+        },
+        data: null,
+        loading: false,
+        error: null,
+        saved: null,
+        source: { kind: 'dataset', where: '', sql: null, label: '' },
+        sourceProfile: null,
+        dataPath: null,
+        script: null,
+        scriptValidation: null,
+        qaReport: null,
+        specPath: null,
+        library: [],
+        capabilities: null,
+        panels: [],
+        activePanel: 0,
+        layout: '1x1',
+      },
       settingsView: { open: false, loading: false, data: null, draft: null, defaults: null, saving: false, error: null, saved: false },
       status: null,
     })
@@ -483,6 +735,7 @@ const MAX_UPLOAD_MB = 100
         const body = await api(`/api/data-console/profile?id=${encodeURIComponent(id)}`)
         store.set((state) => (state.selectedId === id ? { ...state, profile: body.profile } : state))
         ensureChartSpec(body.profile)
+        ensureFigureSpec(body.profile)
       } catch (error) {
         store.set((state) => ({ ...state, status: error.message }))
       }
@@ -593,10 +846,28 @@ const MAX_UPLOAD_MB = 100
             group: '',
           },
         },
+        figure: {
+          ...state.figure,
+          data: null,
+          error: null,
+          saved: null,
+          source: { kind: 'dataset', where: '', sql: null, label: body.dataset.name },
+          sourceProfile: null,
+          dataPath: null,
+          qaManual: { claim: false, roles: false, stats: false, exclusions: false, colorblind: false, integrity: false, journal: false, source: false },
+          script: null,
+          scriptValidation: null,
+          qaReport: null,
+          specPath: null,
+          panels: [],
+          activePanel: 0,
+          layout: '1x1',
+        },
         status: { key: 'opened', params: { name: body.dataset.name, rows: body.dataset.rows.toLocaleString() } },
         phase: 'ready',
       }))
       ensureChartSpec(body.profile)
+      ensureFigureSpec(body.profile)
     }
 
     /**
@@ -714,6 +985,630 @@ const MAX_UPLOAD_MB = 100
      */
     function setChartSpec(patch) {
       store.set(state => ({ ...state, chart: { ...state.chart, spec: { ...state.chart.spec, ...patch } } }))
+    }
+
+    const FIGURE_PANEL_KEYS = ['kind', 'x', 'y', 'group', 'low', 'high', 'labelCol', 'thresholdP', 'thresholdFc', 'nullValue', 'sigMode', 'sigStrategy', 'sigControl', 'sigAdjust', 'sigFrom', 'sigTo', 'sigText', 'agg', 'spread', 'showPoints', 'zscore', 'title', 'annotation']
+    const FIGURE_SHARED_KEYS = new Set(['name', 'widthMm', 'heightMm', 'fontSize', 'dpi', 'preset', 'claim', 'layout', 'datasetId', 'datasetName', 'sharedLegend', 'sharedX', 'sharedY', 'qaManual'])
+
+    /**
+     * Strip document-level fields from a panel before merging it into the spec.
+     * @param {object} panel - panel fields.
+     * @returns {object} panel-only fields.
+     */
+    function panelOnly(panel) {
+      return Object.fromEntries(Object.entries(panel ?? {}).filter(([key]) => !FIGURE_SHARED_KEYS.has(key)))
+    }
+
+    /**
+     * Pick usable defaults for the active scientific figure panel.
+     * @param {object | null} profile - column profile.
+     * @returns {void}
+     */
+    function ensureFigureSpec(profile) {
+      if (profile === null || profile === undefined) return
+      const columns = profile.columns ?? []
+      const names = columns.map(column => column.name)
+      if (names.length === 0) return
+      const numeric = columns.filter(column => /int|float|decimal|number/i.test(String(column.dtype))).map(column => column.name)
+      const categorical = columns.filter(column => (
+        column.unique !== null && column.unique !== undefined && column.unique > 1 && column.unique <= 30
+        && !/int|float|decimal|number|datetime/i.test(String(column.dtype))
+      )).map(column => column.name)
+      store.set((state) => {
+        const active = Math.min(state.figure.activePanel, Math.max(0, state.figure.panels.length - 1))
+        const current = state.figure.panels[active] ?? state.figure.spec
+        const x = names.includes(current.x) ? current.x : (categorical[0] ?? names[0])
+        const y = numeric.includes(current.y) && current.y !== x ? current.y : (numeric.find(name => name !== x) ?? '')
+        const group = names.includes(current.group) && current.group !== x && current.group !== y ? current.group : ''
+        const low = numeric.includes(current.low) && current.low !== x ? current.low : (numeric.find(name => name !== x && name !== y) ?? '')
+        const high = numeric.includes(current.high) && current.high !== x ? current.high : (numeric.find(name => name !== x && name !== y && name !== low) ?? '')
+        const labelCol = names.includes(current.labelCol) ? current.labelCol : ''
+        const panel = { ...current, x, y, group, low, high, labelCol, label: current.label ?? 'a' }
+        const panels = state.figure.panels.length === 0
+          ? [panel]
+          : state.figure.panels.map((entry, index) => (index === active ? panel : entry))
+        return {
+          ...state,
+          figure: {
+            ...state.figure,
+            activePanel: active,
+            panels,
+            spec: { ...state.figure.spec, ...panelOnly(panel) },
+          },
+        }
+      })
+    }
+
+    /**
+     * Update shared figure fields and the active panel.
+     * @param {object} patch - fields to merge.
+     * @returns {void}
+     */
+    function setFigureSpec(patch) {
+      const panelPatch = Object.fromEntries(Object.entries(patch).filter(([key]) => FIGURE_PANEL_KEYS.includes(key)))
+      store.set((state) => {
+        const active = Math.min(state.figure.activePanel, Math.max(0, state.figure.panels.length - 1))
+        const base = state.figure.panels[active] ?? { ...state.figure.spec, label: 'a' }
+        const panels = state.figure.panels.length === 0
+          ? [{ ...base, ...panelPatch }]
+          : state.figure.panels.map((entry, index) => (index === active ? { ...entry, ...panelPatch } : entry))
+        return {
+          ...state,
+          figure: {
+            ...state.figure,
+            activePanel: active,
+            panels,
+            spec: { ...state.figure.spec, ...patch },
+          },
+        }
+      })
+    }
+
+    /**
+     * Select the layout template and ensure enough panels exist.
+     * @param {string} layout - 1x1, 1x2, 2x1, 2x2, 1x3, 2x3 or hero.
+     * @returns {void}
+     */
+    function setFigureLayout(layout) {
+      const counts = { '1x1': 1, '1x2': 2, '2x1': 2, '2x2': 4, '1x3': 3, '2x3': 6, hero: 3 }
+      const count = counts[layout] ?? 1
+      store.set((state) => {
+        const current = state.figure.panels.length > 0 ? state.figure.panels : [{ ...state.figure.spec, label: 'a' }]
+        const panels = [...current]
+        while (panels.length < count) {
+          const template = panels[panels.length - 1] ?? state.figure.spec
+          panels.push({
+            ...template,
+            label: String.fromCharCode(97 + panels.length),
+            title: '',
+            annotation: '',
+          })
+        }
+        const active = Math.min(state.figure.activePanel, panels.length - 1)
+        const wide = count > 1 && Number(state.figure.spec.widthMm) <= 100
+          ? { widthMm: 183, heightMm: 90, preset: 'nature-double' }
+          : {}
+        return {
+          ...state,
+          figure: {
+            ...state.figure,
+            layout,
+            panels,
+            activePanel: active,
+            spec: { ...state.figure.spec, ...panelOnly(panels[active]), ...wide },
+          },
+        }
+      })
+    }
+
+    /**
+     * Select one panel for editing.
+     * @param {number} index - panel index.
+     * @returns {void}
+     */
+    function setActiveFigurePanel(index) {
+      store.set((state) => {
+        const panels = state.figure.panels
+        if (panels.length === 0) return state
+        const active = Math.max(0, Math.min(index, panels.length - 1))
+        return {
+          ...state,
+          figure: { ...state.figure, activePanel: active, spec: { ...state.figure.spec, ...panelOnly(panels[active]) }, data: null },
+        }
+      })
+    }
+
+    /**
+     * Add one panel and select a layout that fits it.
+     * @returns {void}
+     */
+    function addFigurePanel() {
+      store.set((state) => {
+        const panels = state.figure.panels.length > 0 ? state.figure.panels : [{ ...state.figure.spec, label: 'a' }]
+        const template = panels[state.figure.activePanel] ?? panels[panels.length - 1] ?? state.figure.spec
+        const next = panels.concat([{
+          ...template,
+          label: String.fromCharCode(97 + panels.length),
+          title: '',
+          annotation: '',
+        }])
+        const layout = next.length <= 1 ? '1x1' : next.length === 2 ? '1x2' : next.length === 3 ? '1x3' : next.length === 4 ? '2x2' : '2x3'
+        const wide = next.length > 1 && Number(state.figure.spec.widthMm) <= 100
+          ? { widthMm: 183, heightMm: 90, preset: 'nature-double' }
+          : {}
+        return {
+          ...state,
+          figure: {
+            ...state.figure,
+            layout,
+            panels: next,
+            activePanel: next.length - 1,
+            spec: { ...state.figure.spec, ...panelOnly(next[next.length - 1]), ...wide },
+            data: null,
+          },
+        }
+      })
+    }
+
+    /**
+     * Remove the active panel, keeping at least one.
+     * @returns {void}
+     */
+    function removeFigurePanel() {
+      store.set((state) => {
+        if (state.figure.panels.length <= 1) return state
+        const panels = state.figure.panels.filter((_, index) => index !== state.figure.activePanel)
+        const active = Math.min(state.figure.activePanel, panels.length - 1)
+        return {
+          ...state,
+          figure: {
+            ...state.figure,
+            panels,
+            activePanel: active,
+            spec: { ...state.figure.spec, ...panelOnly(panels[active]) },
+            data: null,
+          },
+        }
+      })
+    }
+
+    /**
+     * Apply a journal layout preset.
+     * @param {string} preset - preset id.
+     * @returns {void}
+     */
+    function setFigurePreset(preset) {
+      const sizes = {
+        'nature-single': { widthMm: 89, heightMm: 65, fontSize: 7 },
+        'nature-double': { widthMm: 183, heightMm: 90, fontSize: 7 },
+        'science-single': { widthMm: 85, heightMm: 60, fontSize: 7 },
+        'ieee-double': { widthMm: 180, heightMm: 100, fontSize: 8 },
+      }
+      const size = sizes[preset]
+      if (size === undefined) {
+        setFigureSpec({ preset })
+        return
+      }
+      setFigureSpec({ preset, ...size })
+    }
+
+    /**
+     * Load the profile for a table-filter/SQL figure source.
+     * @param {object} source - source descriptor.
+     * @returns {Promise<void>}
+     */
+    async function loadFigureSource(source) {
+      const state = store.get()
+      if (state.selectedId === null) return
+      store.set(current => ({ ...current, figure: { ...current.figure, source, loading: true, error: null, data: null, dataPath: null, sourceProfile: null } }))
+      try {
+        const body = await api('/api/data-console/figure/source', {
+          method: 'POST',
+          body: JSON.stringify({ dataset: state.selectedId, sessionId: state.sessionId, source }),
+        })
+        store.set(current => ({ ...current, figure: { ...current.figure, loading: false, source, sourceProfile: body.profile, error: null } }))
+        ensureFigureSpec(body.profile)
+      } catch (error) {
+        store.set(current => ({ ...current, figure: { ...current.figure, loading: false, error: error.message } }))
+      }
+    }
+
+    /**
+     * Use the whole selected dataset as the figure source.
+     * @returns {void}
+     */
+    function useDatasetFigureSource() {
+      const state = store.get()
+      const selected = state.datasets.find(entry => entry.id === state.selectedId)
+      store.set(current => ({
+        ...current,
+        figure: {
+          ...current.figure,
+          source: { kind: 'dataset', where: '', sql: null, label: selected?.name ?? '' },
+          sourceProfile: null,
+          data: null,
+          dataPath: null,
+          error: null,
+        },
+      }))
+      ensureFigureSpec(state.profile)
+    }
+
+    /**
+     * Use the table's applied filter as the figure source.
+     * @returns {void}
+     */
+    function useTableFigureSource() {
+      const state = store.get()
+      const selected = state.datasets.find(entry => entry.id === state.selectedId)
+      const source = {
+        kind: state.tableWhere ? 'table' : 'dataset',
+        where: state.tableWhere ?? '',
+        sql: null,
+        label: state.tableWhere ? `${selected?.name ?? ''} · filter: ${state.tableWhere}` : (selected?.name ?? ''),
+      }
+      store.set(current => ({ ...current, view: 'figure' }))
+      if (source.kind === 'dataset') {
+        store.set(current => ({ ...current, figure: { ...current.figure, source, sourceProfile: null, data: null, dataPath: null } }))
+        ensureFigureSpec(state.profile)
+      } else {
+        void loadFigureSource(source)
+      }
+    }
+
+    /**
+     * Use the current SQL statement/result as the figure source.
+     * @returns {void}
+     */
+    function useSqlFigureSource() {
+      const state = store.get()
+      const selected = state.datasets.find(entry => entry.id === state.selectedId)
+      const source = {
+        kind: 'sql',
+        where: '',
+        sql: state.query.sql,
+        label: `${selected?.name ?? ''} · SQL`,
+      }
+      store.set(current => ({ ...current, view: 'figure' }))
+      void loadFigureSource(source)
+    }
+
+    /**
+     * Build the document payload sent to the renderer.
+     * @param {object} figure - figure state.
+     * @returns {object} shared spec plus panels.
+     */
+    function figureDocument(figure) {
+      const source = figure.panels.length > 0 ? figure.panels : [figure.spec]
+      const panels = source.map((panel, index) => ({ ...panel, label: panel.label ?? String.fromCharCode(97 + index) }))
+      return { ...figure.spec, layout: figure.layout, panels }
+    }
+
+    /**
+     * Render the current scientific figure preview.
+     * @returns {Promise<void>}
+     */
+    async function generateFigure() {
+      const state = store.get()
+      if (state.selectedId === null) return
+      store.set(current => ({ ...current, figure: { ...current.figure, loading: true, error: null, data: null, saved: null, dataPath: null } }))
+      try {
+        const data = await api('/api/data-console/figure/render', {
+          method: 'POST',
+          body: JSON.stringify({
+            dataset: state.selectedId,
+            sessionId: state.sessionId,
+            source: state.figure.source,
+            spec: figureDocument(state.figure),
+          }),
+        })
+        store.set(current => ({ ...current, figure: { ...current.figure, loading: false, data, error: null } }))
+      } catch (error) {
+        store.set(current => ({ ...current, figure: { ...current.figure, loading: false, error: error.message, data: null } }))
+      }
+    }
+
+    /**
+     * Export the current figure and its source data.
+     * @param {string} format - svg, pdf, png or tiff.
+     * @returns {Promise<void>}
+     */
+    async function exportFigure(format) {
+      const state = store.get()
+      if (state.selectedId === null) return
+      store.set(current => ({ ...current, figure: { ...current.figure, loading: true, error: null } }))
+      try {
+        const data = await api('/api/data-console/figure/export', {
+          method: 'POST',
+          body: JSON.stringify({
+            dataset: state.selectedId,
+            sessionId: state.sessionId,
+            source: state.figure.source,
+            spec: figureDocument(state.figure),
+            format,
+          }),
+        })
+        store.set(current => ({ ...current, figure: { ...current.figure, loading: false, saved: data.path, dataPath: data.sourcePath, error: null } }))
+      } catch (error) {
+        store.set(current => ({ ...current, figure: { ...current.figure, loading: false, error: error.message } }))
+      }
+    }
+
+    /**
+     * Save the current figure spec in the data-console state directory.
+     * @returns {Promise<void>}
+     */
+    async function saveFigureSpec() {
+      const state = store.get()
+      if (state.selectedId === null) return
+      const selected = state.datasets.find(entry => entry.id === state.selectedId)
+      const spec = {
+        ...figureDocument(state.figure),
+        source: state.figure.source,
+        datasetId: state.selectedId,
+        datasetName: selected?.name ?? '',
+        datasetPath: selected?.path ?? '',
+        datasetSheet: selected?.sheet ?? null,
+      }
+      try {
+        const saved = await api('/api/data-console/figure/save', {
+          method: 'POST',
+          body: JSON.stringify({ name: state.figure.spec.name, spec }),
+        })
+        store.set(current => ({ ...current, figure: { ...current.figure, specPath: saved.path, error: null } }))
+        await loadFigureLibrary()
+      } catch (error) {
+        store.set(current => ({ ...current, figure: { ...current.figure, error: error.message } }))
+      }
+    }
+
+    /**
+     * Export a standalone Python reproduction script.
+     * @returns {Promise<void>}
+     */
+    async function exportFigureScript() {
+      const state = store.get()
+      if (state.selectedId === null) return
+      store.set(current => ({ ...current, figure: { ...current.figure, loading: true, error: null } }))
+      try {
+        const data = await api('/api/data-console/figure/script', {
+          method: 'POST',
+          body: JSON.stringify({
+            dataset: state.selectedId,
+            sessionId: state.sessionId,
+            source: state.figure.source,
+            spec: figureDocument(state.figure),
+          }),
+        })
+        store.set(current => ({ ...current, figure: { ...current.figure, loading: false, script: data.path, dataPath: data.dataPath, scriptValidation: null, error: null } }))
+        try {
+          const validation = await api('/api/data-console/figure/validate', {
+            method: 'POST',
+            body: JSON.stringify({ path: data.path }),
+          })
+          store.set(current => ({ ...current, figure: { ...current.figure, scriptValidation: validation } }))
+        } catch (error) {
+          store.set(current => ({ ...current, figure: { ...current.figure, scriptValidation: { ok: false, stderr: error.message } } }))
+        }
+      } catch (error) {
+        store.set(current => ({ ...current, figure: { ...current.figure, loading: false, error: error.message } }))
+      }
+    }
+
+    /**
+     * Export a Markdown QA report for the last render.
+     * @returns {Promise<void>}
+     */
+    async function exportFigureQa() {
+      const state = store.get()
+      const data = state.figure.data
+      const qa = data?.stats?.qa
+      if (!data || !qa) return
+      const panels = data.stats?.panels ?? []
+      const manual = state.figure.spec.qaManual ?? {}
+      const manualLabels = [
+        ['claim', '一句话结论'], ['roles', 'panel 证据角色'], ['stats', '统计检验/误差条'],
+        ['exclusions', '排除规则'], ['colorblind', '色盲友好'], ['integrity', '图像完整性'],
+        ['journal', '期刊要求'], ['source', 'source data/导出文件'],
+      ]
+      const manualReady = manualLabels.every(([key]) => manual[key] === true)
+      const autoReady = qa.aligned === true && (qa.clippedText ?? 0) === 0
+        && (qa.textCollisions ?? 0) === 0 && (qa.tickCollisions ?? 0) === 0
+        && (qa.axisConflicts ?? []).every(item => item.severity !== 'error')
+        && panels.every(panel => (panel.n ?? 0) > 0)
+        && (state.figure.script === null || state.figure.scriptValidation?.ok === true)
+      const lines = [
+        `# Figure QA — ${state.figure.spec.name || 'Figure'}`,
+        '',
+        `- QA status: ${autoReady && manualReady ? 'ready' : 'draft'}`,
+        `- Automated checks: ${autoReady ? 'passed' : 'not passed'}`,
+        `- Manual checklist: ${manualLabels.filter(([key]) => manual[key] === true).length}/${manualLabels.length}`,
+        `- Generated: ${new Date().toLocaleString('zh-CN', { hour12: false })}`,
+        `- Source: ${state.figure.source?.kind ?? 'dataset'}${state.figure.source?.label ? ` — ${state.figure.source.label}` : ''}`,
+        ...(state.figure.source?.where ? [`- Filter: ${state.figure.source.where}`] : []),
+        ...(state.figure.source?.sql ? [`- SQL: ${state.figure.source.sql}`] : []),
+        `- Layout: ${state.figure.layout}`,
+        `- Size: ${data.widthMm} × ${data.heightMm} mm`,
+        `- Font: ${state.figure.spec.fontSize} pt`,
+        `- Bitmap dpi: ${state.figure.spec.dpi ?? 600}`,
+        `- Panels: ${qa.panelCount} (${(qa.labels ?? []).join('/')})`,
+        `- Aligned: ${qa.aligned ? 'yes' : 'no'}`,
+        `- Shared legend: ${qa.sharedLegend ? 'yes' : 'no'}`,
+        `- Shared axes: X=${qa.sharedAxes?.x ? 'yes' : 'no'}, Y=${qa.sharedAxes?.y ? 'yes' : 'no'}`,
+        `- Clipped text: ${qa.clippedText ?? 0}`,
+        `- Text collisions: ${qa.textCollisions ?? 0}`,
+        `- Tick collisions: ${qa.tickCollisions ?? 0}`,
+        `- Bundle validation: ${state.figure.scriptValidation?.ok ? 'passed' : 'not run/failed'}`,
+        '',
+        '## Warnings',
+        '',
+        ...(qa.warnings?.length ? qa.warnings.map(item => `- ${item}`) : ['- none']),
+        '',
+        '## Axis conflicts',
+        '',
+        ...(qa.axisConflicts?.length
+          ? qa.axisConflicts.map(item => `- ${item.axis}: ${item.reason} (${item.severity})`)
+          : ['- none']),
+        '',
+        '## Manual checklist',
+        '',
+        ...manualLabels.map(([key, label]) => `- [${manual[key] === true ? 'x' : ' '}] ${label}`),
+        '',
+        '## Panels',
+        '',
+        ...panels.flatMap((panel, index) => [
+          `### ${(qa.labels ?? [])[index] ?? index + 1}`,
+          '',
+          `- Kind: ${panel.kind}`,
+          `- n: ${panel.n}`,
+          `- Center/spread: ${panel.center} / ${panel.spread}`,
+          `- Automatic significance: ${panel.autoSignificance.significant}/${panel.autoSignificance.tests} pairs (${panel.autoSignificance.strategy ?? 'control'}, ${panel.autoSignificance.adjust ?? 'none'})`,
+          ...(panel.autoSignificance.limited ? ['- Category subset used for automatic significance'] : []),
+          '',
+        ]),
+      ]
+      try {
+        const result = await api('/api/data-console/save-text', {
+          method: 'POST',
+          body: JSON.stringify({
+            text: lines.join('\n'),
+            name: `${state.figure.spec.name || 'figure'}-QA`,
+            extension: 'md',
+          }),
+        })
+        store.set(current => ({ ...current, figure: { ...current.figure, qaReport: result.path } }))
+      } catch (error) {
+        store.set(current => ({ ...current, figure: { ...current.figure, error: error.message } }))
+      }
+    }
+
+    /**
+     * Refresh the Python figure-rendering capability status.
+     * @returns {Promise<void>}
+     */
+    async function loadFigureCapabilities() {
+      try {
+        const capabilities = await api('/api/data-console/figure/capabilities')
+        store.set(current => ({ ...current, figure: { ...current.figure, capabilities } }))
+      } catch {
+        // Capability status is advisory; the render call still reports its own error.
+      }
+    }
+
+    /**
+     * Refresh the saved-figure list.
+     * @returns {Promise<void>}
+     */
+    async function loadFigureLibrary() {
+      try {
+        const data = await api('/api/data-console/figure/list')
+        store.set(current => ({ ...current, figure: { ...current.figure, library: data.figures ?? [] } }))
+      } catch (error) {
+        store.set(current => ({ ...current, figure: { ...current.figure, error: error.message } }))
+      }
+    }
+
+    /**
+     * Load one saved figure spec.
+     * @param {string} id - figure id.
+     * @returns {Promise<void>}
+     */
+    async function loadSavedFigure(id) {
+      if (!id) return
+      try {
+        const data = await api(`/api/data-console/figure/load?id=${encodeURIComponent(id)}`)
+        const loaded = data.spec ?? {}
+        const current = store.get()
+        let targetId = typeof loaded.datasetId === 'string' && loaded.datasetId
+          ? loaded.datasetId
+          : current.selectedId
+        let target = current.datasets.find(entry => entry.id === targetId)
+        let profile = current.profile
+        if (target === undefined && typeof loaded.datasetPath === 'string' && loaded.datasetPath) {
+          try {
+            const opened = await api('/api/data-console/open', {
+              method: 'POST',
+              body: JSON.stringify({
+                path: loaded.datasetPath,
+                baseDir: current.meta?.baseDir ?? '',
+                sheet: loaded.datasetSheet ?? null,
+                sessionId: current.sessionId,
+              }),
+            })
+            await refreshMeta()
+            targetId = opened.dataset.id
+            target = store.get().datasets.find(entry => entry.id === targetId)
+            profile = opened.profile
+          } catch (error) {
+            throw new Error(`cannot reopen ${loaded.datasetPath}: ${error.message}`)
+          }
+        }
+        if (target === undefined) {
+          throw new Error(`dataset is not open: ${loaded.datasetName ?? targetId}`)
+        }
+        if (targetId !== current.selectedId || profile === null) {
+          const body = await api(`/api/data-console/profile?id=${encodeURIComponent(targetId)}`)
+          profile = body.profile
+        }
+        const panels = Array.isArray(loaded.panels) && loaded.panels.length > 0
+          ? loaded.panels.map((panel, index) => ({ ...panel, label: panel.label ?? String.fromCharCode(97 + index) }))
+          : [{ ...current.figure.spec, ...loaded, label: 'a' }]
+        const layout = loaded.layout ?? (panels.length === 1 ? '1x1' : panels.length === 2 ? '1x2' : panels.length === 3 ? '1x3' : '2x2')
+        const source = loaded.source ?? { kind: 'dataset', where: '', sql: null, label: loaded.datasetName ?? '' }
+        store.set((state) => ({
+          ...state,
+          selectedId: targetId,
+          profile,
+          table: null,
+          page: 0,
+          view: 'figure',
+          figure: {
+            ...state.figure,
+            spec: { ...state.figure.spec, ...loaded, datasetId: targetId, ...panelOnly(panels[0]) },
+            panels,
+            layout,
+            activePanel: 0,
+            data: null,
+            saved: null,
+            source,
+            sourceProfile: null,
+            dataPath: null,
+            script: null,
+            scriptValidation: null,
+            qaReport: null,
+            specPath: data.path ?? null,
+            error: null,
+          },
+        }))
+        ensureFigureSpec(profile)
+        if (source.kind !== 'dataset') {
+          void loadFigureSource(source)
+        }
+      } catch (error) {
+        store.set(current => ({ ...current, figure: { ...current.figure, error: error.message } }))
+      }
+    }
+
+    /**
+     * Copy the current exploratory chart columns into the figure workspace.
+     * @returns {void}
+     */
+    function sendChartToFigure() {
+      const state = store.get()
+      const chart = state.chart.spec
+      const selected = state.datasets.find(entry => entry.id === state.selectedId)
+      setFigureSpec({ x: chart.x, y: chart.y, group: chart.group, agg: chart.agg })
+      store.set(current => ({
+        ...current,
+        view: 'figure',
+        figure: {
+          ...current.figure,
+          source: { kind: 'dataset', where: '', sql: null, label: selected?.name ?? '' },
+          sourceProfile: null,
+        },
+      }))
+      void loadFigureLibrary()
+      if (chart.x && chart.y) void generateFigure()
     }
 
     /**
@@ -1091,6 +1986,22 @@ const MAX_UPLOAD_MB = 100
             group: '',
           },
         },
+        figure: {
+          ...state.figure,
+          data: null,
+          source: { kind: 'dataset', where: '', sql: null, label: state.datasets.find(entry => entry.id === id)?.name ?? '' },
+          sourceProfile: null,
+          dataPath: null,
+          script: null,
+          scriptValidation: null,
+          qaReport: null,
+          qaManual: { claim: false, roles: false, stats: false, exclusions: false, colorblind: false, integrity: false, journal: false, source: false },
+          panels: [],
+          activePanel: 0,
+          layout: '1x1',
+          specPath: null,
+          error: null,
+        },
       }))
       void loadProfile(id)
     }
@@ -1207,6 +2118,28 @@ const MAX_UPLOAD_MB = 100
       '.dc-chartactions{display:flex;gap:6px;margin-left:auto;align-items:center}',
       '.dc-chartbox{margin-top:4px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.09));border-radius:10px;padding:8px;',
       'background:var(--dsw-alias-bg-layer-1);overflow:auto}',
+      '.dc-figure{display:flex;flex-direction:column;gap:10px;min-height:0}',
+      '.dc-figurepanels{display:flex;flex-wrap:wrap;gap:6px;align-items:center}',
+      '.dc-figuresource{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11px;color:var(--dsw-alias-label-secondary,#6b7280)}',
+      '.dc-figuresource strong{color:var(--dsw-alias-label-primary,#161616);font-weight:600}',
+      '.dc-qa{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.09));border-radius:9px;padding:6px 9px;font-size:11px}',
+      '.dc-qa summary{cursor:pointer;color:var(--dsw-alias-label-secondary,#6b7280)}',
+      '.dc-qachecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:2px 12px;padding:6px 0}',
+      '.dc-figureenv{font-size:11px;color:var(--dsw-alias-label-secondary,#6b7280)}',
+      '.dc-panelchip{height:26px;min-width:30px;border-radius:7px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.14));background:transparent;',
+      'color:var(--dsw-alias-label-secondary,#6b7280);font-size:11px;cursor:pointer}',
+      '.dc-panelchip[data-active="true"]{background:var(--dsw-alias-label-primary,#161616);color:#fff;border-color:transparent}',
+      '.dc-figurecontrols{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}',
+      '.dc-figureactions{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto;align-items:center}',
+      '.dc-figurebody{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:12px;align-items:start}',
+      '.dc-figurepreview{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.09));border-radius:10px;padding:12px;',
+      'background:#fff;overflow:auto;min-height:280px;display:flex;align-items:center;justify-content:center}',
+      '.dc-figurepreview img{max-width:100%;height:auto;display:block}',
+      '.dc-figuremeta{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.09));border-radius:10px;padding:10px;',
+      'display:flex;flex-direction:column;gap:8px;font-size:11px;color:var(--dsw-alias-label-secondary,#6b7280);word-break:break-all}',
+      '.dc-figurelib{display:flex;gap:6px;align-items:center}',
+      '.dc-check{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--dsw-alias-label-secondary,#6b7280);height:28px}',
+      '@media (max-width: 760px){.dc-figurebody{grid-template-columns:1fr}}',
       '.dc-chartbox svg text[fill="#374151"]{fill:var(--dsw-alias-label-primary)}',
       '.dc-chartbox svg text[fill="#4b5563"],.dc-chartbox svg text[fill="#6b7280"]{fill:var(--dsw-alias-label-secondary)}',
       '.dc-chartbox svg line[stroke="#e5e7eb"]{stroke:var(--dsw-alias-border-l1)}',
@@ -1371,7 +2304,7 @@ const MAX_UPLOAD_MB = 100
      * @param {object} props - table page, filter state, actions and translator.
      * @returns {object} the section.
      */
-    function TableView({ table, loading, page, sort, desc, filterDraft, appliedFilter, filtered, onFilter, onApplyFilter, onClearFilter, onPrev, onNext, onSort, t }) {
+    function TableView({ table, loading, page, sort, desc, filterDraft, appliedFilter, filtered, onFilter, onApplyFilter, onClearFilter, onPrev, onNext, onSort, onFigure, t }) {
       if (table === null) return h('div', { className: 'dc-empty' }, loading ? t('loading') : t('openFirst'))
       const totalPages = Math.max(1, Math.ceil((table.total ?? 0) / PAGE_SIZE))
       return h('div', null,
@@ -1399,6 +2332,7 @@ const MAX_UPLOAD_MB = 100
           h('button', { type: 'button', className: 'dc-btn', disabled: page + 1 >= totalPages || loading, onClick: onNext }, t('next')),
           h('span', { className: 'dc-status' }, t('pageInfo', { page: page + 1, total: totalPages })),
           h('span', { className: 'dc-spacer' }),
+          h('button', { type: 'button', className: 'dc-btn', onClick: onFigure }, t('sendToFigure')),
           h('span', { className: 'dc-pill' }, `${(table.total ?? 0).toLocaleString()} ${t('rows')}`)),
         h(Grid, { columns: table.columns ?? [], rows: table.rows ?? [], sort, desc, onSort }))
     }
@@ -1408,7 +2342,7 @@ const MAX_UPLOAD_MB = 100
      * @param {object} props - query state, tables, editor, run action and result paging.
      * @returns {object} the section.
      */
-    function QueryView({ query, tables, page, onPrev, onNext, onSql, onRun, t }) {
+    function QueryView({ query, tables, page, onPrev, onNext, onSql, onRun, onFigure, t }) {
       const allRows = query.result?.rows ?? []
       const totalPages = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE))
       const current = Math.min(page, totalPages - 1)
@@ -1449,6 +2383,7 @@ const MAX_UPLOAD_MB = 100
             h('div', { className: 'dc-toolbar' },
               h('span', { className: 'dc-pill' }, t('queryOk', { n: query.result.returned ?? allRows.length, ms: query.result.ms ?? 0 })),
               query.result.truncated ? h('span', { className: 'dc-pill' }, t('truncated')) : null,
+              h('button', { type: 'button', className: 'dc-btn', onClick: onFigure }, t('sendToFigure')),
               totalPages > 1
                 ? h(React.Fragment, null,
                   h('button', { type: 'button', className: 'dc-btn', disabled: current <= 0, onClick: onPrev }, t('prev')),
@@ -2699,11 +3634,321 @@ const MAX_UPLOAD_MB = 100
     }
 
     /**
+     * Scientific figure workspace: one panel with journal presets, statistics,
+     * a physical-size preview and SVG/PDF/PNG/TIFF export.
+     * @param {object} props - figure state, profile, actions and translator.
+     * @returns {object} the section.
+     */
+    function FigureView({ profile, figure, t, onSpec, onPreset, onLayout, onPanel, onAddPanel, onRemovePanel, onSourceDataset, onSourceTable, onSourceSql, onGenerate, onExport, onScript, onQa, onSave, onLoad, onLibrary }) {
+      const spec = figure.spec
+      const panels = figure.panels.length > 0 ? figure.panels : [spec]
+      const columns = profile?.columns ?? []
+      const numeric = columns.filter(column => /int|float|decimal|number/i.test(String(column.dtype))).map(column => column.name)
+      const field = (label, control) => h('label', { className: 'dc-field' }, h('span', { className: 'dc-fieldlabel' }, label), control)
+      const kinds = [
+        ['bar', t('figureBar')], ['line', t('figureLine')], ['scatter', t('figureScatter')],
+        ['box', t('figureBox')], ['heatmap', t('figureHeatmap')], ['volcano', t('figureVolcano')],
+        ['roc', t('figureRoc')], ['forest', t('figureForest')], ['survival', t('figureSurvival')],
+      ]
+      const presets = [
+        ['nature-single', t('figureNatureSingle')], ['nature-double', t('figureNatureDouble')],
+        ['science-single', t('figureScienceSingle')], ['ieee-double', t('figureIeeeDouble')],
+        ['custom', t('figureCustom')],
+      ]
+      const layouts = [['1x1', '1 × 1'], ['1x2', '1 × 2'], ['2x1', '2 × 1'], ['2x2', '2 × 2'], ['1x3', '1 × 3'], ['2x3', '2 × 3'], ['hero', 'Hero + 2']]
+      const slotCounts = { '1x1': 1, '1x2': 2, '2x1': 2, '2x2': 4, '1x3': 3, '2x3': 6, hero: 3 }
+      const showSpread = spec.kind === 'bar' || spec.kind === 'line'
+      const showPoints = spec.kind === 'bar' || spec.kind === 'line' || spec.kind === 'box'
+      const showZscore = spec.kind === 'heatmap'
+      const showVolcano = spec.kind === 'volcano'
+      const showRoc = spec.kind === 'roc'
+      const showForest = spec.kind === 'forest'
+      const showSurvival = spec.kind === 'survival'
+      const showSignificance = spec.kind === 'bar' || spec.kind === 'line' || spec.kind === 'box'
+      const numericKinds = ['scatter', 'volcano', 'roc', 'forest', 'survival']
+      const xChoices = numericKinds.includes(spec.kind) ? numeric : columns.map(column => column.name)
+      const yChoices = spec.kind === 'forest' ? columns.map(column => column.name) : numeric
+      const panelReady = (panel) => Boolean(panel.x) && (panel.kind === 'forest' ? Boolean(panel.low && panel.high) : Boolean(panel.y))
+      const matplotlibMissing = figure.capabilities?.matplotlib?.available === false
+      const disabled = figure.loading || matplotlibMissing || panels.some(panel => !panelReady(panel))
+      const hiddenPanels = Math.max(0, panels.length - (slotCounts[figure.layout] ?? 1))
+      const data = figure.data
+      const qaManual = spec.qaManual ?? {}
+      const qaItems = [
+        ['claim', t('figureQaItemClaim')], ['roles', t('figureQaItemRoles')], ['stats', t('figureQaItemStats')],
+        ['exclusions', t('figureQaItemExclusions')], ['colorblind', t('figureQaItemColorblind')],
+        ['integrity', t('figureQaItemIntegrity')], ['journal', t('figureQaItemJournal')], ['source', t('figureQaItemSource')],
+      ]
+      const manualChecked = qaItems.filter(([key]) => qaManual[key] === true).length
+      const manualReady = manualChecked === qaItems.length
+      const autoReady = data !== null && data.stats?.qa
+        && data.stats.qa.aligned === true
+        && (data.stats.qa.clippedText ?? 0) === 0
+        && (data.stats.qa.textCollisions ?? 0) === 0
+        && (data.stats.qa.tickCollisions ?? 0) === 0
+        && (data.stats.qa.axisConflicts ?? []).every(item => item.severity !== 'error')
+        && (data.stats.panels ?? []).every(panel => (panel.n ?? 0) > 0)
+        && (figure.script === null || figure.scriptValidation?.ok === true)
+      const qaReady = autoReady && manualReady
+      const updateQa = (key, checked) => onSpec({ qaManual: { ...qaManual, [key]: checked } })
+      useEffect(() => { onLibrary() }, [])
+      return h('div', { className: 'dc-figure' },
+        h('div', { className: 'dc-figurepanels' },
+          h('span', { className: 'dc-fieldlabel' }, t('figureLayout')),
+          h('select', {
+            className: 'dc-select', value: figure.layout,
+            onChange: event => onLayout(event.target.value),
+          }, layouts.map(([value, label]) => h('option', { key: value, value }, label))),
+          h('span', { className: 'dc-fieldlabel', style: { marginLeft: '10px' } }, t('figurePanel')),
+          panels.map((panel, index) => h('button', {
+            key: `${panel.label ?? 'panel'}-${index}`,
+            type: 'button',
+            className: 'dc-panelchip',
+            'data-active': figure.activePanel === index ? 'true' : 'false',
+            onClick: () => onPanel(index),
+          }, panel.label ?? String.fromCharCode(97 + index))),
+          h('button', { type: 'button', className: 'dc-btn', title: t('figureAddPanel'), onClick: onAddPanel }, '＋'),
+          panels.length > 1 ? h('button', { type: 'button', className: 'dc-btn', title: t('figureRemovePanel'), onClick: onRemovePanel }, '−') : null,
+          hiddenPanels > 0 ? h('span', { className: 'dc-hint' }, t('figureHiddenPanels', { n: hiddenPanels })) : null),
+        h('div', { className: 'dc-figuresource' },
+          h('span', { className: 'dc-fieldlabel' }, t('figureSourceLabel')),
+          h('strong', null, figure.source?.label || ''),
+          h('button', { type: 'button', className: 'dc-btn', onClick: onSourceDataset }, t('figureSourceDataset')),
+          h('button', { type: 'button', className: 'dc-btn', onClick: onSourceTable }, t('figureSourceTable')),
+          h('button', { type: 'button', className: 'dc-btn', onClick: onSourceSql }, t('figureSourceSql'))),
+        figure.capabilities !== null
+          ? h('div', { className: 'dc-figureenv' },
+            `${t('figureEnv')}: ${figure.capabilities.matplotlib?.available ? `matplotlib ${figure.capabilities.matplotlib.version ?? ''}` : t('figureEnvMissing')}`,
+            matplotlibMissing ? h('span', { className: 'dc-hint' }, ` · ${t('figureEnvInstall')}`) : null)
+          : null,
+        h('details', { className: 'dc-qa' },
+          h('summary', null,
+            `${t('figureQaChecklist')} · ${manualChecked}/${qaItems.length}`,
+            h('span', { className: 'dc-pill', style: { marginLeft: '8px' } }, qaReady ? t('figureQaReady') : t('figureQaDraft'))),
+          h('div', { className: 'dc-qachecks' },
+            qaItems.map(([key, label]) => h('label', { key, className: 'dc-check' },
+              h('input', { type: 'checkbox', checked: qaManual[key] === true, onChange: event => updateQa(key, event.target.checked) }),
+              h('span', null, label)))),
+          h('div', { className: 'dc-hint' },
+            `${t('figureQaManual')} · ${manualChecked}/${qaItems.length}`)),
+        h('div', { className: 'dc-figurecontrols' },
+          field(t('figureName'), h('input', {
+            className: 'dc-input', style: { width: '150px' }, value: spec.name,
+            onChange: event => onSpec({ name: event.target.value }),
+          })),
+          field(t('figureKind'), h('select', {
+            className: 'dc-select', value: spec.kind,
+            onChange: event => onSpec({ kind: event.target.value }),
+          }, kinds.map(([value, label]) => h('option', { key: value, value }, label)))),
+          field(showForest ? t('figureEffect') : showVolcano ? t('figureLog2Fc') : showRoc ? t('figureScore') : showSurvival ? t('figureTime') : t('chartX'), h('select', {
+            className: 'dc-select', value: spec.x,
+            onChange: event => onSpec({ x: event.target.value }),
+          }, xChoices.map(name => h('option', { key: name, value: name }, name)))),
+          field(showForest ? t('figureLabelColumn') : showVolcano ? t('figurePValue') : showRoc ? t('figureOutcome') : showSurvival ? t('figureEvent') : t('chartY'), h('select', {
+            className: 'dc-select', value: spec.y,
+            onChange: event => onSpec({ y: event.target.value }),
+          }, showForest ? h('option', { value: '' }, t('chartNone')) : null, yChoices.map(name => h('option', { key: name, value: name }, name)))),
+          !showForest && !showVolcano ? field(t('chartGroup'), h('select', {
+            className: 'dc-select', value: spec.group,
+            onChange: event => onSpec({ group: event.target.value }),
+          }, h('option', { value: '' }, t('chartNone')), columns.map(column => h('option', { key: column.name, value: column.name }, column.name)))) : null,
+          showVolcano ? h(React.Fragment, null,
+            field(t('figureLabelColumn'), h('select', {
+              className: 'dc-select', value: spec.labelCol ?? '',
+              onChange: event => onSpec({ labelCol: event.target.value }),
+            }, h('option', { value: '' }, t('chartNone')), columns.map(column => h('option', { key: column.name, value: column.name }, column.name)))),
+            field(t('figureThresholdP'), h('input', {
+              className: 'dc-input', type: 'number', min: 0.0001, max: 1, step: 0.001, value: spec.thresholdP,
+              onChange: event => onSpec({ thresholdP: Number(event.target.value) || 0.05 }),
+            })),
+            field(t('figureThresholdFc'), h('input', {
+              className: 'dc-input', type: 'number', min: 0, step: 0.1, value: spec.thresholdFc,
+              onChange: event => onSpec({ thresholdFc: Number(event.target.value) || 1 }),
+            }))) : null,
+          showForest ? h(React.Fragment, null,
+            field(t('figureLow'), h('select', {
+              className: 'dc-select', value: spec.low,
+              onChange: event => onSpec({ low: event.target.value }),
+            }, numeric.map(name => h('option', { key: name, value: name }, name)))),
+            field(t('figureHigh'), h('select', {
+              className: 'dc-select', value: spec.high,
+              onChange: event => onSpec({ high: event.target.value }),
+            }, numeric.map(name => h('option', { key: name, value: name }, name)))),
+            field(t('figureNullValue'), h('input', {
+              className: 'dc-input', type: 'number', step: 0.1, value: spec.nullValue,
+              onChange: event => onSpec({ nullValue: Number(event.target.value) || 0 }),
+            }))) : null,
+          !['scatter', 'volcano', 'roc', 'forest', 'survival'].includes(spec.kind) ? field(t('figureAgg'), h('select', {
+            className: 'dc-select', value: spec.agg,
+            onChange: event => onSpec({ agg: event.target.value }),
+          }, ['mean', 'median'].map(value => h('option', { key: value, value }, value)))) : null,
+          showSpread ? field(t('figureSpread'), h('select', {
+            className: 'dc-select', value: spec.spread,
+            onChange: event => onSpec({ spread: event.target.value }),
+          }, [
+            ['none', t('figureSpreadNone')], ['sd', t('figureSd')], ['sem', t('figureSem')], ['ci95', t('figureCi')],
+          ].map(([value, label]) => h('option', { key: value, value }, label)))) : null,
+          field(t('figurePreset'), h('select', {
+            className: 'dc-select', value: spec.preset,
+            onChange: event => onPreset(event.target.value),
+          }, presets.map(([value, label]) => h('option', { key: value, value }, label)))),
+          field(t('figureWidth'), h('input', {
+            className: 'dc-input', type: 'number', min: 40, max: 220, value: spec.widthMm,
+            onChange: event => onSpec({ widthMm: Number(event.target.value) || 89, preset: 'custom' }),
+          })),
+          field(t('figureHeight'), h('input', {
+            className: 'dc-input', type: 'number', min: 35, max: 180, value: spec.heightMm,
+            onChange: event => onSpec({ heightMm: Number(event.target.value) || 65, preset: 'custom' }),
+          })),
+          field(t('figureFontSize'), h('input', {
+            className: 'dc-input', type: 'number', min: 5, max: 12, step: 0.5, value: spec.fontSize,
+            onChange: event => onSpec({ fontSize: Number(event.target.value) || 7 }),
+          })),
+          field(t('figureDpi'), h('select', {
+            className: 'dc-select', value: spec.dpi ?? 600,
+            onChange: event => onSpec({ dpi: Number(event.target.value) }),
+          }, h('option', { value: 300 }, '300 dpi'), h('option', { value: 600 }, '600 dpi'))),
+          showPoints ? h('label', { className: 'dc-check' },
+            h('input', { type: 'checkbox', checked: spec.showPoints, onChange: event => onSpec({ showPoints: event.target.checked }) }),
+            h('span', null, t('figurePoints'))) : null,
+          h('label', { className: 'dc-check' },
+            h('input', { type: 'checkbox', checked: spec.sharedLegend, onChange: event => onSpec({ sharedLegend: event.target.checked }) }),
+            h('span', null, t('figureSharedLegend'))),
+          h('label', { className: 'dc-check' },
+            h('input', { type: 'checkbox', checked: spec.sharedX, onChange: event => onSpec({ sharedX: event.target.checked }) }),
+            h('span', null, t('figureSharedX'))),
+          h('label', { className: 'dc-check' },
+            h('input', { type: 'checkbox', checked: spec.sharedY, onChange: event => onSpec({ sharedY: event.target.checked }) }),
+            h('span', null, t('figureSharedY'))),
+          showZscore ? h('label', { className: 'dc-check' },
+            h('input', { type: 'checkbox', checked: spec.zscore, onChange: event => onSpec({ zscore: event.target.checked }) }),
+            h('span', null, t('figureZscore'))) : null,
+          field(t('figureAnnotation'), h('input', {
+            className: 'dc-input', style: { width: '150px' }, value: spec.annotation ?? '', placeholder: 'p < 0.001',
+            onChange: event => onSpec({ annotation: event.target.value }),
+          })),
+          showSignificance ? h(React.Fragment, null,
+            h('label', { className: 'dc-check' },
+              h('input', {
+                type: 'checkbox', checked: spec.sigMode === 'auto',
+                onChange: event => onSpec({ sigMode: event.target.checked ? 'auto' : 'manual' }),
+              }),
+              h('span', null, t('figureSigAuto'))),
+            spec.sigMode === 'auto'
+              ? h(React.Fragment, null,
+                field(t('figureSigStrategy'), h('select', {
+                  className: 'dc-select', value: spec.sigStrategy ?? 'control',
+                  onChange: event => onSpec({ sigStrategy: event.target.value }),
+                }, h('option', { value: 'control' }, t('figureSigControl')), h('option', { value: 'all' }, t('figureSigAll')))),
+                (spec.sigStrategy ?? 'control') === 'control' ? field(t('figureSigControl'), h('input', {
+                  className: 'dc-input', style: { width: '90px' }, value: spec.sigControl ?? '',
+                  placeholder: 'first',
+                  onChange: event => onSpec({ sigControl: event.target.value }),
+                })) : null,
+                field(t('figureSigAdjust'), h('select', {
+                  className: 'dc-select', value: spec.sigAdjust ?? 'none',
+                  onChange: event => onSpec({ sigAdjust: event.target.value }),
+                },
+                h('option', { value: 'none' }, 'none'),
+                h('option', { value: 'bonferroni' }, 'Bonferroni'),
+                h('option', { value: 'holm' }, 'Holm'),
+                h('option', { value: 'bh' }, 'BH/FDR'))))
+              : h(React.Fragment, null,
+                field(t('figureSigFrom'), h('input', {
+                  className: 'dc-input', style: { width: '90px' }, value: spec.sigFrom ?? '',
+                  onChange: event => onSpec({ sigFrom: event.target.value }),
+                })),
+                field(t('figureSigTo'), h('input', {
+                  className: 'dc-input', style: { width: '90px' }, value: spec.sigTo ?? '',
+                  onChange: event => onSpec({ sigTo: event.target.value }),
+                })),
+                field(t('figureSigText'), h('input', {
+                  className: 'dc-input', style: { width: '110px' }, value: spec.sigText ?? '', placeholder: '*',
+                  onChange: event => onSpec({ sigText: event.target.value }),
+                })))) : null,
+          field(t('figureTitle'), h('input', {
+            className: 'dc-input', style: { width: '180px' }, value: spec.title,
+            onChange: event => onSpec({ title: event.target.value }),
+          })),
+          field(t('figureClaim'), h('input', {
+            className: 'dc-input', style: { width: '220px' }, value: spec.claim,
+            onChange: event => onSpec({ claim: event.target.value }),
+          }))),
+        h('div', { className: 'dc-figureactions' },
+          h('button', { type: 'button', className: 'dc-btn primary', disabled, onClick: onGenerate },
+            figure.loading ? t('figureLoading') : t('figureGenerate')),
+          h('button', { type: 'button', className: 'dc-btn', disabled, onClick: () => onExport('svg') }, t('figureExportSvg')),
+          h('button', { type: 'button', className: 'dc-btn', disabled, onClick: () => onExport('pdf') }, t('figureExportPdf')),
+          h('button', { type: 'button', className: 'dc-btn', disabled, onClick: () => onExport('png') }, t('figureExportPng')),
+          h('button', { type: 'button', className: 'dc-btn', disabled, onClick: () => onExport('tiff') }, t('figureExportTiff')),
+          h('button', { type: 'button', className: 'dc-btn', disabled, onClick: onScript }, t('figureExportScript')),
+          h('button', { type: 'button', className: 'dc-btn', disabled: data === null, onClick: onQa }, t('figureExportQa')),
+          h('button', { type: 'button', className: 'dc-btn', disabled, onClick: onSave }, t('figureSave'))),
+        figure.error !== null ? h('div', { className: 'dc-banner' }, figure.error) : null,
+        h('div', { className: 'dc-figurebody' },
+          h('div', { className: 'dc-figurepreview' },
+            figure.loading ? h('div', { className: 'dc-empty' }, t('figureLoading'))
+              : data === null ? h('div', { className: 'dc-empty' }, t('figureEmpty'))
+                : h('img', {
+                  src: `data:image/svg+xml;base64,${data.data}`,
+                  alt: t('figurePreview'),
+                  'aria-label': t('figurePreview'),
+                })),
+          h('div', { className: 'dc-figuremeta' },
+            h('div', { className: 'dc-figurelib' },
+              h('select', {
+                className: 'dc-select', value: '',
+                onChange: event => { if (event.target.value) onLoad(event.target.value) },
+              },
+              h('option', { value: '' }, figure.library.length === 0 ? t('figureNoSaved') : t('figureLoad')),
+              figure.library.map(entry => h('option', { key: entry.id, value: entry.id }, entry.name)))),
+            data !== null ? h('div', null, t('figureSize', {
+              w: data.widthMm, h: data.heightMm, pt: spec.fontSize,
+            })) : null,
+            data !== null ? h('div', null, `${spec.dpi ?? 600} dpi`) : null,
+            data !== null && data.stats?.qa ? h('div', null, t('figureQA', {
+              n: data.stats.qa.panelCount, labels: (data.stats.qa.labels ?? []).join('/'),
+            })) : null,
+            data !== null && data.stats?.qa ? h('div', null, t('figureQAStatus', {
+              aligned: data.stats.qa.aligned ? '✓' : '—',
+              legend: data.stats.qa.sharedLegend ? '✓' : '—',
+              clipped: data.stats.qa.clippedText ?? 0,
+              collisions: data.stats.qa.textCollisions ?? 0,
+              ticks: data.stats.qa.tickCollisions ?? 0,
+            })) : null,
+            data !== null && data.stats?.qa?.warnings?.length ? h('div', { className: 'dc-hint' }, data.stats.qa.warnings.join('; ')) : null,
+            data !== null && data.stats?.panels?.[figure.activePanel]?.autoSignificance
+              ? h('div', null,
+                t('figureAutoSig', {
+                  significant: data.stats.panels[figure.activePanel].autoSignificance.significant,
+                  tests: data.stats.panels[figure.activePanel].autoSignificance.tests,
+                }),
+                ` · ${t('figureAutoSigMeta', {
+                  strategy: data.stats.panels[figure.activePanel].autoSignificance.strategy ?? 'control',
+                  adjust: data.stats.panels[figure.activePanel].autoSignificance.adjust ?? 'none',
+                })}`) : null,
+            data !== null && data.stats?.panels?.[figure.activePanel]?.autoSignificance?.limited
+              ? h('div', { className: 'dc-hint' }, t('figureAutoSigLimited')) : null,
+            data !== null ? h('div', null, t('figureStats', {
+              n: data.stats?.n ?? 0, kind: spec.kind, spread: spec.spread,
+            })) : null,
+            figure.saved !== null ? h('div', null, `${t('savedAt')}: ${figure.saved}`) : null,
+            figure.dataPath !== null ? h('div', null, `${t('figureSource')}: ${figure.dataPath}`) : null,
+            figure.specPath !== null ? h('div', null, `${t('figureSpecPath')}: ${figure.specPath}`) : null,
+            figure.script !== null ? h('div', null, `${t('figureScript')}: ${figure.script}`) : null,
+            figure.scriptValidation !== null
+              ? h('div', null, `${t('figureBundleValidation')}: ${figure.scriptValidation.ok ? t('figureBundleOk') : t('figureBundleFailed')}`)
+              : null,
+            figure.qaReport !== null ? h('div', null, `${t('figureQa')}: ${figure.qaReport}`) : null,
+            h('div', { className: 'dc-hint' }, t('figureHint')))))
+    }
+
+    /**
      * Chart tab: controls plus the rendered chart and export buttons.
      * @param {object} props - profile, chart state, actions and translator.
      * @returns {object} the section.
      */
-    function ChartView({ profile, chart, t, onSpec, onGenerate, onCsv, onPng, onToggleSeries }) {
+    function ChartView({ profile, chart, t, onSpec, onGenerate, onCsv, onPng, onToggleSeries, onFigure }) {
       const columns = profile?.columns ?? []
       const numeric = columns.filter(column => /int|float|decimal|number/i.test(String(column.dtype)))
       const boxRef = useRef(null)
@@ -2805,6 +4050,7 @@ const MAX_UPLOAD_MB = 100
               chart.loading ? t('busy') : t('generate')),
             h('button', { type: 'button', className: 'dc-btn', disabled: chart.data === null, onClick: onCsv }, t('exportCsv')),
             h('button', { type: 'button', className: 'dc-btn', disabled: chart.data === null, onClick: () => onPng(boxRef.current?.querySelector('svg') ?? null) }, t('exportPng')),
+            typeof onFigure === 'function' ? h('button', { type: 'button', className: 'dc-btn', onClick: onFigure }, t('figureFromChart')) : null,
             (chart.hidden ?? []).length > 0 ? h('button', { type: 'button', className: 'dc-btn', onClick: () => onToggleSeries(null) }, t('showAll')) : null)),
         chart.error !== null ? h('div', { className: 'dc-banner' }, chart.error) : null,
         h('div', { className: 'dc-chartbox', ref: boxRef },
@@ -3355,7 +4601,7 @@ const MAX_UPLOAD_MB = 100
                 ? h('div', { className: 'dc-empty' }, t('openFirst'))
                 : h(React.Fragment, null,
                 h('div', { className: 'dc-tabs', role: 'tablist' },
-                  ['profile', 'table', 'sql', 'chart'].map(view => h('button', {
+                  ['profile', 'table', 'sql', 'chart', 'figure'].map(view => h('button', {
                     key: view,
                     type: 'button',
                     role: 'tab',
@@ -3366,6 +4612,7 @@ const MAX_UPLOAD_MB = 100
                       if (view === 'profile' && state.profile === null) void loadProfile(selected.id)
                       if (view === 'table' && state.table === null) void loadTable(selected.id, 0, null, false)
                       if (view === 'chart' && state.chart.data === null && !state.chart.loading && state.chart.spec.x) void generateChart()
+                      if (view === 'figure') { ensureFigureSpec(state.profile); void loadFigureLibrary(); void loadFigureCapabilities() }
                     },
                   }, t(view)))),
                 h('div', { className: 'dc-content' },
@@ -3389,6 +4636,7 @@ const MAX_UPLOAD_MB = 100
                             : { sort: column, desc: true }
                         void loadTable(selected.id, 0, next.sort, next.desc)
                       },
+                      onFigure: useTableFigureSource,
                       filterDraft: state.filterDraft,
                       appliedFilter: state.tableWhere,
                       filtered: state.filtered,
@@ -3415,6 +4663,7 @@ const MAX_UPLOAD_MB = 100
                       onNext: () => store.set(current => ({ ...current, queryPage: current.queryPage + 1 })),
                       onSql: sql => store.set(current => ({ ...current, query: { ...current.query, sql } })),
                       onRun: () => { void runQuery() },
+                      onFigure: useSqlFigureSource,
                       t,
                     })
                     : null,
@@ -3428,6 +4677,30 @@ const MAX_UPLOAD_MB = 100
                       onCsv: () => { void saveChartCsv() },
                       onPng: (svg) => { void saveChartPng(svg) },
                       onToggleSeries: toggleSeries,
+                      onFigure: sendChartToFigure,
+                    })
+                    : null,
+                  state.view === 'figure'
+                    ? h(FigureView, {
+                      profile: state.figure.sourceProfile ?? state.profile,
+                      figure: state.figure,
+                      t,
+                      onSpec: setFigureSpec,
+                      onPreset: setFigurePreset,
+                      onLayout: setFigureLayout,
+                      onPanel: setActiveFigurePanel,
+                      onAddPanel: addFigurePanel,
+                      onRemovePanel: removeFigurePanel,
+                      onSourceDataset: useDatasetFigureSource,
+                      onSourceTable: useTableFigureSource,
+                      onSourceSql: useSqlFigureSource,
+                      onGenerate: () => { void generateFigure() },
+                      onExport: (format) => { void exportFigure(format) },
+                      onScript: () => { void exportFigureScript() },
+                      onQa: () => { void exportFigureQa() },
+                      onSave: () => { void saveFigureSpec() },
+                      onLoad: (id) => { void loadSavedFigure(id) },
+                      onLibrary: () => { void loadFigureLibrary() },
                     })
                     : null)))))))
     }

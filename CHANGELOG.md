@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.1.0 — 2026-12-12
+
+### Added
+
+- Local scientific figure workspace (`科研绘图` tab): one panel with grouped
+  bars + error bars + raw points, trend lines + confidence bands, scatter +
+  regression, box plots + points, and heatmaps/z-score heatmaps.
+- Journal-oriented layout presets (Nature single/double, Science single, IEEE
+  double), mm-based canvas, Arial/Helvetica fallback, editable SVG/PDF text,
+  300/600 dpi PNG/TIFF export, source-data CSV and saved figure specs.
+- Figure specs can be saved under `$DSH_HOME/data-console/figures/` and loaded
+  from the workspace; the current exploratory chart can be sent to the figure
+  workspace.
+- Multi-panel figures: 1x1, 1x2, 2x1, 2x2, 1x3, 2x3 and hero+2 layouts, with
+  automatic a/b/c labels, per-panel type/columns/statistics/annotation, a
+  combined source CSV with a `panel` column, and basic QA metadata.
+- Specialized scientific figures: volcano plot, ROC curve with AUC, forest plot
+  with confidence intervals, and Kaplan-Meier survival curves.
+- Shared multi-panel legend and optional shared X/Y axes with preflight conflict
+  checks and aligned-only fallback; basic axes-alignment, clipped-text and
+  text/tick-label overlap QA; optional significance brackets for
+  bar/line/box panels; a permutation-based automatic significance option with
+  control/all-pairwise strategies and Bonferroni/Holm/BH correction; and a
+  Markdown QA report export with source/filter/SQL metadata.
+- Pre-submission manual QA checklist with draft/ready status.
+- The Python export is a self-contained reproduction bundle (`figure.py`,
+  frozen `renderer.py`, `figure-spec.json`, `source.csv`, `README.md`); running
+  it produces SVG/PDF/PNG and `QA.md`, including shared axes/legend and
+  automatic/manual significance. Exports are validated by running the bundle
+  once.
+- Figure Studio can use the current table filter or SQL result as its source;
+  the source descriptor is saved with the figure spec and restored on load,
+  re-selecting the original dataset or reopening its saved path when needed.
+- PNG/TIFF export can use 300 or 600 dpi; QA reports include source/filter/SQL
+  metadata.
+- matplotlib is optional: the Figure tab detects it, CI installs it for tests,
+  and the rest of the data console works without it.
+
 ## 1.0.5 — 2026-12-11
 
 ### Added

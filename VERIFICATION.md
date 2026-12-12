@@ -1,6 +1,6 @@
 # Data console — M1 verification
 
-> Current release: 1.0.5 (2026-12-11); see the M12 section at the end.
+> Current release: 1.1.0 (2026-12-12, prepared locally); see the M13 section.
 
 Date: 2026-11-24 · DSH 0.2.2-rc.5 (Desktop profile) · plugin 1.0.4
 
@@ -243,6 +243,23 @@ Screenshot: `browser-screenshots/dc-110-sidebar-inset.png`.
 | Views checked | Profile, table, SQL, chart, settings and the docked sidebar in dark; profile/table/chart rechecked in light. Rendered in an isolated headless Chrome against a temporary demo profile and the synthetic example CSV; the real profile’s dataset state was restored afterwards. |
 | Files | `client.js` only (+35 / −27), no runtime logic change. Screenshots: `browser-screenshots/dark-profile.png`, `dark-table-real.png`, `dark-chart-real.png`, `dark-settings-real.png`, `dark-sidebar-real.png`, `light-table-real.png`. |
 
+
+## M13 (1.1.0) — Figure Studio and scientific figure workflow
+
+Date: 2026-12-12 · plugin 1.1.0 (prepared locally, not published)
+
+| Item | Result |
+|---|---|
+| Figure Studio | New `科研绘图` tab: single/multi-panel, 9 figure kinds (bar/line/scatter/box/heatmap/volcano/ROC/forest/survival), journal presets, 300/600 dpi, SVG/PDF/PNG/TIFF, source data, figure specs. |
+| Data binding | Table filter and SQL result can be sent to Figure Studio; Host materializes a temporary dataset; saved specs record source/filter/SQL and reopen the original dataset path if it was closed. |
+| QA | Shared legend/axes with preflight conflict fallback, text/tick collision checks, clipped-text checks, Markdown QA report, 8-item pre-submission checklist, draft/ready state. |
+| Significance | Manual brackets and permutation-based automatic significance with control/all-pairwise strategies and none/Bonferroni/Holm/BH correction. |
+| Reproduction | Export bundle `figure.py`, frozen `renderer.py`, `figure-spec.json`, `source.csv`, `README.md`; running it produces SVG/PDF/PNG and `QA.md`; Host runs the bundle once to validate. |
+| Optional dependency | Figure tab detects matplotlib; `requirements-figures.txt`; CI/Release install matplotlib; other tabs work without it. |
+| Tests | `npm test` → **20/20** sidecar protocol tests. `npm run verify:package` → **72 checks passed**. |
+| UI checks | Local UI: table filter → Figure Studio, SQL → Figure Studio, spec reopen after dataset close, cross-dataset spec load, QA checklist, automatic significance, bundle export/validation. |
+| Privacy | No tokens, local paths, test data or cache files added to the package; the screenshot uses synthetic example data. |
+| Publication | Not published; version 1.1.0 prepared for explicit release approval. |
 
 ## M12 (1.0.5) — selection import, chart expansion and README refresh
 
