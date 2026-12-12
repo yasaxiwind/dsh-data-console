@@ -49,6 +49,52 @@ def style(font_size):
     })
 
 
+PRESET_WIDTH_MM = {
+    "nature-single": 89.0, "nature-double": 183.0, "nature-120": 120.0,
+    "science-single": 57.0, "cell-single": 85.0, "cell-double": 174.0,
+    "ieee-single": 88.9, "ieee-double": 180.0,
+}
+
+
+def printed_size(font_size, width_mm, preset):
+    target = PRESET_WIDTH_MM.get(str(preset or ""))
+    printed = float(font_size) * target / float(width_mm) if target and width_mm > 0 else float(font_size)
+    severity = "error" if printed < 5 else "warn" if printed < 6 else "ok"
+    return {"printedPt": round(printed, 2), "printedSeverity": severity, "printedTargetMm": target}
+
+
+def colorblind_qa():
+    palette = ["#0F4D92", "#8BCF8B", "#B64342", "#42949E", "#9A4D8E", "#CFCECE"]
+    def rgb(value):
+        value = value.lstrip("#")
+        return tuple(int(value[index:index + 2], 16) / 255 for index in (0, 2, 4))
+    def deuter(value):
+        r, g, b = rgb(value)
+        return (0.625 * r + 0.375 * g, 0.7 * r + 0.3 * g, 0.3 * g + 0.7 * b)
+    colors = [deuter(value) for value in palette]
+    risks = []
+    for left in range(len(palette)):
+        for right in range(left + 1, len(palette)):
+            distance = sum((colors[left][index] - colors[right][index]) ** 2 for index in range(3)) ** 0.5
+            if distance < 0.16:
+                risks.append({"from": palette[left], "to": palette[right], "distance": round(distance, 3)})
+    return {"checked": True, "cvd": "deuteranopia", "riskPairs": risks, "status": "warn" if risks else "ok"}
+
+
+def pdf_qa(path):
+    data = Path(path).read_bytes()
+    images = data.count(b"/Subtype /Image")
+    fonts = data.count(b"/BaseFont")
+    embedded = data.count(b"/FontFile") + data.count(b"/FontFile2") + data.count(b"/FontFile3")
+    return {"pdfImages": images, "pdfFonts": fonts, "pdfEmbeddedFonts": embedded,
+            "pdfVectorText": images == 0 and (fonts == 0 or embedded > 0)}
+
+
+def svg_qa(path):
+    text = Path(path).read_text(encoding="utf-8", errors="ignore")
+    return {"svgTextElements": text.count("<text"), "svgEditableText": "<text" in text}
+
+
 def panel_data(frame, panel, index):
     label = str(panel.get("label") or chr(ord("a") + index))
     if "panel" in frame.columns:
@@ -422,12 +468,19 @@ def render(spec_path, data_path, out_dir):
     fig.savefig(out_dir / "figure.pdf", bbox_inches=None, facecolor="white")
     fig.savefig(out_dir / "figure.png", dpi=dpi, bbox_inches=None, facecolor="white")
     plt.close(fig)
+    printed = printed_size(font_size, width_mm, spec.get("preset"))
+    cvd = colorblind_qa()
+    pdf = pdf_qa(out_dir / "figure.pdf")
+    svg = svg_qa(out_dir / "figure.svg")
     lines = [
         "# Figure QA (generated bundle)",
         "",
         f"- Layout: {layout}",
         f"- Size: {width_mm} × {height_mm} mm",
-        f"- Font: {font_size} pt",
+        f"- Font: {font_size} pt (printed {printed['printedPt']} pt, {printed['printedSeverity']})",
+        f"- Color-blind preflight: {cvd['status']}" + (f" ({len(cvd['riskPairs'])} risky pairs)" if cvd["riskPairs"] else ""),
+        f"- PDF raster objects: {pdf['pdfImages']}; embedded font files: {pdf['pdfEmbeddedFonts']}",
+        f"- SVG editable text elements: {svg['svgTextElements']}",
         f"- Bitmap dpi: {dpi}",
         f"- Panels: {len(panels[:len(slots)])} ({'/'.join(panel_labels)})",
         f"- Shared X: {'yes' if shared_x else 'no'}",

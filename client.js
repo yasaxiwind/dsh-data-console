@@ -147,9 +147,16 @@ const MAX_UPLOAD_MB = 100
       figureAnnotation: '标注',
       figureQA: '{n} 个 panel · 标签 {labels}',
       figureQAStatus: '对齐 {aligned} · 共享图例 {legend} · 越界文字 {clipped} · 重叠 {collisions} · 刻度重叠 {ticks}',
+      figureQaPrinted: '印刷字号 {pt} pt',
+      figureQaColorblind: '色盲预检 {status}',
+      figureQaPdf: 'PDF 位图 {images} · 嵌入字体 {fonts}',
       figureNatureSingle: 'Nature 单栏 89 mm',
       figureNatureDouble: 'Nature 双栏 183 mm',
-      figureScienceSingle: 'Science 单栏 85 mm',
+      figureNature120: 'Nature 1.5 栏 120 mm',
+      figureCellSingle: 'Cell 单栏 85 mm',
+      figureCellDouble: 'Cell 双栏 174 mm',
+      figureIeeeSingle: 'IEEE 单栏 88.9 mm',
+      figureScienceSingle: 'Science 单栏 57 mm',
       figureIeeeDouble: 'IEEE 双栏 180 mm',
       figureCustom: '自定义',
       figureWidth: '宽 (mm)',
@@ -164,6 +171,7 @@ const MAX_UPLOAD_MB = 100
       figureExportPdf: '导出 PDF',
       figureExportPng: '导出 PNG',
       figureExportTiff: '导出 TIFF 600 dpi',
+      figureExportPgf: '导出 PGFPlots',
       figureExportScript: '导出复现包',
       figureScript: '复现包',
       figureBundleValidation: '复现包验收',
@@ -421,9 +429,16 @@ const MAX_UPLOAD_MB = 100
       figureAnnotation: 'Annotation',
       figureQA: '{n} panel(s) · labels {labels}',
       figureQAStatus: 'Aligned {aligned} · shared legend {legend} · clipped text {clipped} · overlaps {collisions} · tick overlaps {ticks}',
+      figureQaPrinted: 'Printed font {pt} pt',
+      figureQaColorblind: 'Color-blind preflight {status}',
+      figureQaPdf: 'PDF images {images} · embedded fonts {fonts}',
       figureNatureSingle: 'Nature single 89 mm',
       figureNatureDouble: 'Nature double 183 mm',
-      figureScienceSingle: 'Science single 85 mm',
+      figureNature120: 'Nature 1.5-column 120 mm',
+      figureCellSingle: 'Cell single 85 mm',
+      figureCellDouble: 'Cell double 174 mm',
+      figureIeeeSingle: 'IEEE single 88.9 mm',
+      figureScienceSingle: 'Science single 57 mm',
       figureIeeeDouble: 'IEEE double 180 mm',
       figureCustom: 'Custom',
       figureWidth: 'Width (mm)',
@@ -438,6 +453,7 @@ const MAX_UPLOAD_MB = 100
       figureExportPdf: 'Export PDF',
       figureExportPng: 'Export PNG',
       figureExportTiff: 'Export TIFF 600 dpi',
+      figureExportPgf: 'Export PGFPlots',
       figureExportScript: 'Export bundle',
       figureScript: 'Reproduction bundle',
       figureBundleValidation: 'Bundle validation',
@@ -1240,7 +1256,11 @@ const MAX_UPLOAD_MB = 100
       const sizes = {
         'nature-single': { widthMm: 89, heightMm: 65, fontSize: 7 },
         'nature-double': { widthMm: 183, heightMm: 90, fontSize: 7 },
-        'science-single': { widthMm: 85, heightMm: 60, fontSize: 7 },
+        'nature-120': { widthMm: 120, heightMm: 90, fontSize: 7 },
+        'science-single': { widthMm: 57, heightMm: 60, fontSize: 7 },
+        'cell-single': { widthMm: 85, heightMm: 60, fontSize: 7 },
+        'cell-double': { widthMm: 174, heightMm: 90, fontSize: 7 },
+        'ieee-single': { widthMm: 88.9, heightMm: 60, fontSize: 8 },
         'ieee-double': { widthMm: 180, heightMm: 100, fontSize: 8 },
       }
       const size = sizes[preset]
@@ -1387,7 +1407,19 @@ const MAX_UPLOAD_MB = 100
             format,
           }),
         })
-        store.set(current => ({ ...current, figure: { ...current.figure, loading: false, saved: data.path, dataPath: data.sourcePath, error: null } }))
+        store.set(current => ({
+          ...current,
+          figure: {
+            ...current.figure,
+            loading: false,
+            saved: data.path,
+            dataPath: data.sourcePath,
+            ...(data.stats?.qa?.pdfImages !== undefined && current.figure.data
+              ? { data: { ...current.figure.data, stats: { ...current.figure.data.stats, qa: data.stats.qa } } }
+              : {}),
+            error: null,
+          },
+        }))
       } catch (error) {
         store.set(current => ({ ...current, figure: { ...current.figure, loading: false, error: error.message } }))
       }
@@ -1474,6 +1506,7 @@ const MAX_UPLOAD_MB = 100
       const autoReady = qa.aligned === true && (qa.clippedText ?? 0) === 0
         && (qa.textCollisions ?? 0) === 0 && (qa.tickCollisions ?? 0) === 0
         && (qa.axisConflicts ?? []).every(item => item.severity !== 'error')
+        && qa.printedSeverity !== 'error'
         && panels.every(panel => (panel.n ?? 0) > 0)
         && (state.figure.script === null || state.figure.scriptValidation?.ok === true)
       const lines = [
@@ -1489,6 +1522,9 @@ const MAX_UPLOAD_MB = 100
         `- Layout: ${state.figure.layout}`,
         `- Size: ${data.widthMm} × ${data.heightMm} mm`,
         `- Font: ${state.figure.spec.fontSize} pt`,
+        `- Printed font: ${qa.printedPt ?? state.figure.spec.fontSize} pt (${qa.printedSeverity ?? 'unknown'})`,
+        `- Color-blind preflight: ${qa.colorblind?.status ?? 'not checked'}${qa.colorblind?.riskPairs?.length ? ` (${qa.colorblind.riskPairs.length} risky pairs)` : ''}`,
+        ...(qa.pdfImages !== undefined ? [`- PDF raster objects: ${qa.pdfImages}; embedded font files: ${qa.pdfEmbeddedFonts ?? 0}`] : []),
         `- Bitmap dpi: ${state.figure.spec.dpi ?? 600}`,
         `- Panels: ${qa.panelCount} (${(qa.labels ?? []).join('/')})`,
         `- Aligned: ${qa.aligned ? 'yes' : 'no'}`,
@@ -3971,7 +4007,9 @@ const MAX_UPLOAD_MB = 100
       ]
       const presets = [
         ['nature-single', t('figureNatureSingle')], ['nature-double', t('figureNatureDouble')],
-        ['science-single', t('figureScienceSingle')], ['ieee-double', t('figureIeeeDouble')],
+        ['nature-120', t('figureNature120')], ['science-single', t('figureScienceSingle')],
+        ['cell-single', t('figureCellSingle')], ['cell-double', t('figureCellDouble')],
+        ['ieee-single', t('figureIeeeSingle')], ['ieee-double', t('figureIeeeDouble')],
         ['custom', t('figureCustom')],
       ]
       const layouts = [['1x1', '1 × 1'], ['1x2', '1 × 2'], ['2x1', '2 × 1'], ['2x2', '2 × 2'], ['1x3', '1 × 3'], ['2x3', '2 × 3'], ['hero', 'Hero + 2']]
@@ -3989,6 +4027,7 @@ const MAX_UPLOAD_MB = 100
       const yChoices = spec.kind === 'forest' ? columns.map(column => column.name) : numeric
       const panelReady = (panel) => Boolean(panel.x) && (panel.kind === 'forest' ? Boolean(panel.low && panel.high) : Boolean(panel.y))
       const matplotlibMissing = figure.capabilities?.matplotlib?.available === false
+      const pgfSupported = panels.length === 1 && ['bar', 'line', 'scatter'].includes(spec.kind)
       const disabled = figure.loading || matplotlibMissing || panels.some(panel => !panelReady(panel))
       const hiddenPanels = Math.max(0, panels.length - (slotCounts[figure.layout] ?? 1))
       const data = figure.data
@@ -4006,6 +4045,7 @@ const MAX_UPLOAD_MB = 100
         && (data.stats.qa.textCollisions ?? 0) === 0
         && (data.stats.qa.tickCollisions ?? 0) === 0
         && (data.stats.qa.axisConflicts ?? []).every(item => item.severity !== 'error')
+        && data.stats.qa.printedSeverity !== 'error'
         && (data.stats.panels ?? []).every(panel => (panel.n ?? 0) > 0)
         && (figure.script === null || figure.scriptValidation?.ok === true)
       const qaReady = autoReady && manualReady
@@ -4200,6 +4240,7 @@ const MAX_UPLOAD_MB = 100
           h('button', { type: 'button', className: 'dc-btn', disabled, onClick: () => onExport('pdf') }, t('figureExportPdf')),
           h('button', { type: 'button', className: 'dc-btn', disabled, onClick: () => onExport('png') }, t('figureExportPng')),
           h('button', { type: 'button', className: 'dc-btn', disabled, onClick: () => onExport('tiff') }, t('figureExportTiff')),
+          h('button', { type: 'button', className: 'dc-btn', disabled: disabled || !pgfSupported, onClick: () => onExport('pgf') }, t('figureExportPgf')),
           h('button', { type: 'button', className: 'dc-btn', disabled, onClick: onScript }, t('figureExportScript')),
           h('button', { type: 'button', className: 'dc-btn', disabled: data === null, onClick: onQa }, t('figureExportQa')),
           h('button', { type: 'button', className: 'dc-btn', disabled, onClick: onSave }, t('figureSave'))),
@@ -4235,6 +4276,15 @@ const MAX_UPLOAD_MB = 100
               collisions: data.stats.qa.textCollisions ?? 0,
               ticks: data.stats.qa.tickCollisions ?? 0,
             })) : null,
+            data !== null && data.stats?.qa && data.stats.qa.printedPt !== undefined
+              ? h('div', null, t('figureQaPrinted', { pt: data.stats.qa.printedPt }))
+              : null,
+            data !== null && data.stats?.qa?.colorblind?.checked
+              ? h('div', null, t('figureQaColorblind', { status: data.stats.qa.colorblind.status ?? '—' }))
+              : null,
+            data !== null && data.stats?.qa?.pdfImages !== undefined
+              ? h('div', null, t('figureQaPdf', { images: data.stats.qa.pdfImages, fonts: data.stats.qa.pdfEmbeddedFonts ?? 0 }))
+              : null,
             data !== null && data.stats?.qa?.warnings?.length ? h('div', { className: 'dc-hint' }, data.stats.qa.warnings.join('; ')) : null,
             data !== null && data.stats?.panels?.[figure.activePanel]?.autoSignificance
               ? h('div', null,

@@ -16,7 +16,7 @@ The console can manage those sources, map columns, join datasets and refresh a
 selection from the workbook. See [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)
 for the API, metadata and schema rules.
 
-Current release: **1.1.1**.
+Current published release: **1.1.1**. The 1.2.0 feature work is in this checkout and is not published yet.
 
 ![Data console: a dataset list, column profile cards, a sortable table and a bar chart](docs/preview.svg)
 
@@ -89,7 +89,7 @@ the bundled Python runtime.
   - **SQL** — query the loaded table as `data` in an in-memory SQLite database; every other open dataset is available by its id (`ds2`, `ds3`, …) so tables can be joined; results are paged in the panel.
   - **Table filter** — type a SQL `WHERE` expression (`value > 50 and channel = 'A1'`), apply it to the table, sort inside the filtered rows and clear it again.
   - **Charts** — line, area, column, stacked column, combo, pie, doughnut, scatter, bubble, radar, histogram, box, heatmap, waterfall, Pareto, treemap, sunburst, funnel and stock (19 types), computed by the Python sidecar and drawn as SVG (no matplotlib); export the chart as CSV or a 2× PNG.
-  - **Figure Studio** — publication-oriented single- or multi-panel figures: grouped bars with error bars, trend lines, scatter/regression, box plots, heatmaps, volcano plots, ROC, forest plots and Kaplan-Meier curves. It supports journal width presets, SD/SEM/95% CI, raw-point overlays, shared legend/axes, panel labels, optional significance brackets (manual or permutation-based with Bonferroni/Holm/BH correction), a pre-submission QA checklist, SVG/PDF/PNG/TIFF export, source-data CSV, saved figure specs and a self-contained Python reproduction bundle. Figure Studio requires matplotlib as an optional dependency; the rest of the console does not.
+  - **Figure Studio** — publication-oriented single- or multi-panel figures: grouped bars with error bars, trend lines, scatter/regression, box plots, heatmaps, volcano plots, ROC, forest plots and Kaplan-Meier curves. It supports journal width presets (Nature, Science, Cell, IEEE), SD/SEM/95% CI, raw-point overlays, shared legend/axes, panel labels, optional significance brackets (manual or permutation-based with Bonferroni/Holm/BH correction), a pre-submission QA checklist, SVG/PDF/PNG/TIFF export, source-data CSV, saved figure specs and a self-contained Python reproduction bundle. QA now reports effective printed font size, a deuteranopia palette preflight, PDF raster-object/font-embedding checks and SVG editable-text counts. A limited PGFPlots export writes a `.tex` file plus its data CSV for one bar/line/scatter panel; error bars and significance are not included. Figure Studio requires matplotlib as an optional dependency; the rest of the console does not.
   - **Export** — the whole table or a query result as CSV (UTF-8 with BOM) or XLSX.
   - **Sessions** — a dataset opened by a session is listed first for it and tagged *other session* elsewhere; with several datasets open, a tool without an explicit id picks the session's own.
   - **Restore & recent** — the datasets open at shutdown (up to 8) are reopened in the background on the next start, and the last 20 opened files appear under *Recent* in the sidebar (one click to reopen, clearable). Bookkeeping lives in `$DSH_HOME/data-console/datasets.json`; internal selection snapshots are not listed under Recent.
@@ -104,8 +104,10 @@ the bundled Python runtime.
 | `data_profile` | Column profile for one dataset, optionally a subset of columns |
 | `data_query` | Run SQL over the open datasets (`data` plus `ds<id>` tables); returns at most 50 rows and 80 chars per cell |
 | `data_export` | Write the table or one query result to CSV/XLSX and return the path |
+| `data_figure` | Render a Figure Studio spec (single or multi-panel) and return the file path plus QA metadata; supports SVG/PDF/PNG/TIFF and limited PGFPlots output |
+| `data_figure_script` | Export a self-contained Python reproduction bundle; optionally run it once to validate the outputs |
 
-Tool output is bounded on purpose: the model gets a compact summary, not a full dump.
+Tool output is bounded on purpose: the model gets a compact summary, not a full dump. `data_figure` never returns base64 image data.
 
 ## Requirements
 
@@ -137,13 +139,14 @@ Tool output is bounded on purpose: the model gets a compact summary, not a full 
 - One Excel selection is limited to 50,000 rows, 200 columns and 200,000 cells. Append requires the same column names and order; a worktable can grow across sends.
 - Charts cap line/bar/combo at 400 points per series, scatter at 1,500, stock at 300 candles, treemap/sunburst at 8 groups × 30 leaves, funnel at 20 stages, heatmaps at 20×12 cells, and box plots at 12 groups.
 - Figure Studio: one to six panels per figure; automatic significance compares up to 20 categories with the control strategy or 12 with all-pairwise; PDF/SVG text stays editable; the reproduction bundle runs independently with pandas/numpy/matplotlib.
+- Limited PGFPlots export: one bar, line or scatter panel, no error bars or significance brackets; the generated `.tex` needs `pgfplots` when the user compiles it. It is source generation, not a TeX installation.
 - The Python sidecar exits after 10 minutes idle. Dataset metadata stays in the Host, and the next table/chart/SQL/export call reopens each dataset under its existing id (a deleted file produces a clear error instead of an empty view).
 - In sidebar mode the panel reserves its width by setting `margin-right` on the conversation column; windows narrower than 900 px make it a full-width drawer, and the dataset list collapses into a select plus open buttons.
 - The panel is a frame overlay, not a conversation tab.
 
 ## Tests
 
-- `npm test` — JavaScript syntax checks and the Python sidecar suite (21 protocol tests: open/profile/preview/filter/query/multi-table/read-only/charts/export/truncation/GB18030/reopen/stock/selection/range/table/join, scientific figures and reproduction bundles).
+- `npm test` — JavaScript syntax checks and the Python sidecar suite (22 protocol tests: open/profile/preview/filter/query/multi-table/read-only/charts/export/truncation/GB18030/reopen/stock/selection/range/table/join, scientific figures, PGF source and reproduction bundles).
 - `npm run test:routes` — exercises `open`/dedupe/`meta`/`preview`/filter/`query`/`settings`/selection import/append/schema mismatch/multi-block/worktable manager/join/snapshot cleanup/`close` against a running Host (25 assertions in the current suite); skips cleanly when the Host is unreachable or no browser-session credentials exist. Set `DSH_WEB_URL` to target another port. Close other GUI tabs of the same Host first: DSH keeps one browser session per authority, and a live tab can invalidate a minted cookie mid-run.
 - `npm run verify:package` — checks the publishable manifest, locales, detail documents, icon, exports and file list.
 - `npm run market:build` — regenerates `market/index.json` (format-1 plugin market index).

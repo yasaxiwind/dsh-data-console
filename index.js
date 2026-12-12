@@ -1514,13 +1514,14 @@ export function apply(ctx, config) {
    */
   async function figureOf(record, spec, format, path, base, source) {
     const fmt = String(format ?? 'svg').toLowerCase()
-    if (!['svg', 'pdf', 'png', 'tiff'].includes(fmt)) throw new Error('figure format must be svg, pdf, png or tiff')
+    if (!['svg', 'pdf', 'png', 'tiff', 'pgf'].includes(fmt)) throw new Error('figure format must be svg, pdf, png, tiff or pgf')
     const resolved = await resolveFigureSource(record, source)
     try {
       const stem = safeName(spec?.name || source?.label || record.name.replace(/\.[^.]+$/, '') || 'figure')
+      const extension = fmt === 'pgf' ? 'tex' : fmt
       const target = path !== undefined && String(path).trim() !== ''
         ? resolvePath(String(path), base)
-        : join(lastDir, `${stem}-figure-${stamp()}.${fmt}`)
+        : join(lastDir, `${stem}-figure-${stamp()}.${extension}`)
       const result = await sidecar.call('figure', {
         dataset: resolved.id,
         spec: { ...spec, format: fmt },
@@ -1767,6 +1768,177 @@ export function apply(ctx, config) {
       const result = await exportDataset(record, args.format ?? 'csv', args.sql, args.path, cwd)
       const size = result.bytes < 1024 ? `${result.bytes} B` : `${(result.bytes / 1024).toFixed(1)} KB`
       return `Exported ${result.rows.toLocaleString()} row(s) to ${result.path} (${size})`
+    },
+  }))
+
+  /**
+   * Validate and normalize a figure spec supplied by an agent.
+   * @param {unknown} raw - candidate spec.
+   * @returns {object} normalized figure specification.
+   */
+  function figureSpecForTool(raw) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new Error('spec must be a figure object')
+    }
+    const spec = { ...raw }
+    if (!Array.isArray(spec.panels) || spec.panels.length === 0) {
+      spec.panels = [{ ...spec }]
+    }
+    if (spec.panels.length > 6) throw new Error('a figure supports at most 6 panels')
+    for (const [index, panel] of spec.panels.entries()) {
+      if (panel === null || typeof panel !== 'object' || Array.isArray(panel)) {
+        throw new Error(`panel ${index + 1} must be an object`)
+      }
+      if (typeof panel.x !== 'string' || panel.x === '') {
+        throw new Error(`panel ${index + 1} needs an x column`)
+      }
+      if (panel.kind === 'forest') {
+        if (typeof panel.low !== 'string' || typeof panel.high !== 'string') {
+          throw new Error(`panel ${index + 1} needs low and high columns for a forest plot`)
+        }
+      } else if (typeof panel.y !== 'string' || panel.y === '') {
+        throw new Error(`panel ${index + 1} needs a y column`)
+      }
+    }
+    return spec
+  }
+
+  /**
+   * Normalize an optional agent figure source.
+   * @param {unknown} raw - candidate source.
+   * @returns {object | null} source descriptor.
+   */
+  function figureSourceForTool(raw) {
+    if (raw === undefined || raw === null) return null
+    if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('source must be an object')
+    const kind = raw.kind ?? 'dataset'
+    if (!['dataset', 'table', 'sql'].includes(kind)) throw new Error('source.kind must be dataset, table or sql')
+    if (kind === 'table' && (typeof raw.where !== 'string' || raw.where.trim() === '')) {
+      throw new Error('source.where is required for a table source')
+    }
+    if (kind === 'sql' && (typeof raw.sql !== 'string' || raw.sql.trim() === '')) {
+      throw new Error('source.sql is required for an SQL source')
+    }
+    return {
+      kind,
+      where: typeof raw.where === 'string' ? raw.where : '',
+      sql: typeof raw.sql === 'string' ? raw.sql : null,
+      label: typeof raw.label === 'string' ? raw.label : '',
+    }
+  }
+
+  /**
+   * Format a compact figure result for an agent (never base64 image data).
+   * @param {object} result - figure sidecar result.
+   * @param {object | null} qa - optional QA payload.
+   * @returns {string} bounded text.
+   */
+  function figureToolSummary(result) {
+    const qa = result.stats?.qa
+    const lines = [
+      `Rendered ${result.format}: ${result.path}`,
+      `${result.widthMm} × ${result.heightMm} mm · ${result.dpi} dpi · ${result.bytes} bytes`,
+    ]
+    if (result.sourcePath) lines.push(`source data: ${result.sourcePath}`)
+    if (qa) {
+      const parts = []
+      if (qa.aligned !== undefined) parts.push(`aligned=${qa.aligned}`)
+      if (qa.clippedText !== undefined) parts.push(`clipped=${qa.clippedText}`)
+      if (qa.textCollisions !== undefined) parts.push(`text collisions=${qa.textCollisions}`)
+      if (qa.tickCollisions !== undefined) parts.push(`tick collisions=${qa.tickCollisions}`)
+      if (qa.limited === true) parts.push('limited PGF export')
+      if (parts.length > 0) lines.push(`QA: ${parts.join(' · ')}`)
+      if (qa.printedPt !== undefined) lines.push(`printed font: ${qa.printedPt} pt`)
+      if (Array.isArray(qa.warnings) && qa.warnings.length > 0) lines.push(`warnings: ${qa.warnings.join('; ')}`)
+    }
+    return lines.join('\n')
+  }
+
+  ctx.tools.register(defineTool({
+    name: 'data_figure',
+    description: 'Render a publication-oriented Figure Studio figure from an open dataset. Use spec.panels for multi-panel figures; supports bar/line/scatter/box/heatmap/volcano/roc/forest/survival. Returns a file path and compact QA metadata, not image bytes. Example spec: {"name":"Figure 1","widthMm":89,"heightMm":65,"panels":[{"kind":"bar","x":"channel","y":"value","sigMode":"auto"}]}.',
+    parameters: {
+      type: 'object',
+      properties: {
+        dataset: { type: 'string', description: 'Dataset id; omit when exactly one dataset is open' },
+        spec: { type: 'object', additionalProperties: true, description: 'Figure Studio spec; see the tool description for the minimum shape' },
+        format: { type: 'string', enum: ['svg', 'pdf', 'png', 'tiff', 'pgf'], description: 'Output format (default svg); pgf is a limited one-panel bar/line/scatter source export' },
+        source: {
+          type: 'object',
+          properties: {
+            kind: { type: 'string', enum: ['dataset', 'table', 'sql'] },
+            where: { type: 'string' },
+            sql: { type: 'string' },
+            label: { type: 'string' },
+          },
+          additionalProperties: false,
+        },
+        path: { type: 'string', description: 'Optional target path; defaults to the last opened folder' },
+      },
+      required: ['spec'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: value }],
+    },
+    async execute(args, exec) {
+      const record = pickDataset(args.dataset, sessionIdOf(exec))
+      const cwd = exec.agent?.session?.header?.cwd
+      const spec = figureSpecForTool(args.spec)
+      const source = figureSourceForTool(args.source)
+      const result = await figureOf(record, spec, args.format ?? 'svg', args.path, cwd, source)
+      return figureToolSummary(result)
+    },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'data_figure_script',
+    description: 'Export a self-contained Python reproduction bundle for a Figure Studio figure: figure.py, frozen renderer.py, figure-spec.json, source.csv and README.md. Returns paths, not file contents. Set validate=true to run the bundle once and verify its outputs.',
+    parameters: {
+      type: 'object',
+      properties: {
+        dataset: { type: 'string', description: 'Dataset id; omit when exactly one dataset is open' },
+        spec: { type: 'object', additionalProperties: true, description: 'Figure Studio spec (same shape as data_figure)' },
+        source: {
+          type: 'object',
+          properties: {
+            kind: { type: 'string', enum: ['dataset', 'table', 'sql'] },
+            where: { type: 'string' },
+            sql: { type: 'string' },
+            label: { type: 'string' },
+          },
+          additionalProperties: false,
+        },
+        validate: { type: 'boolean', description: 'Run the bundle once and verify outputs (default false)' },
+      },
+      required: ['spec'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: value }],
+    },
+    async execute(args, exec) {
+      const record = pickDataset(args.dataset, sessionIdOf(exec))
+      const cwd = exec.agent?.session?.header?.cwd
+      const spec = figureSpecForTool(args.spec)
+      const source = figureSourceForTool(args.source)
+      const result = await figureScriptOf(record, spec, cwd, source)
+      const lines = [
+        `Reproduction bundle: ${result.bundlePath ?? dirname(result.path)}`,
+        `runner: ${result.path}`,
+        `source data: ${result.dataPath}`,
+        `spec: ${result.specPath}`,
+        `QA path after run: ${result.qaPath}`,
+        'Run with: python figure.py',
+      ]
+      if (args.validate === true) {
+        const validation = validateFigureBundle(result.path)
+        lines.push(`validation: ${validation.ok ? 'PASS' : 'FAIL'} (exit ${validation.exitCode}, ${validation.durationMs} ms)`)
+        if (!validation.ok && validation.stderr) lines.push(`stderr: ${validation.stderr}`)
+      }
+      return lines.join('\n')
     },
   }))
 

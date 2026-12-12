@@ -30,6 +30,8 @@ DeepSeek Harness 里的本地数据工作台。在对话中打开 CSV、Excel �
 | `data_profile` | 列画像，可只看部分列 |
 | `data_query` | 对 `data` 和 `ds<id>` 执行只读 SQL，最多 50 行 |
 | `data_export` | 把表或查询结果导出为 CSV/XLSX |
+| `data_figure` | 按 Figure Studio spec 渲染并返回路径和 QA 摘要 |
+| `data_figure_script` | 导出独立 Python 复现包 |
 
 ## 要求与限制
 

@@ -1,6 +1,6 @@
 # Data console — M1 verification
 
-> Current release: 1.1.1 (2026-12-12); see the M14 section.
+> Current published release: 1.1.1 (2026-12-12); 1.2.0 is prepared locally. See M15.
 
 Date: 2026-11-24 · DSH 0.2.2-rc.5 (Desktop profile) · plugin 1.0.4
 
@@ -243,6 +243,20 @@ Screenshot: `browser-screenshots/dc-110-sidebar-inset.png`.
 | Views checked | Profile, table, SQL, chart, settings and the docked sidebar in dark; profile/table/chart rechecked in light. Rendered in an isolated headless Chrome against a temporary demo profile and the synthetic example CSV; the real profile’s dataset state was restored afterwards. |
 | Files | `client.js` only (+35 / −27), no runtime logic change. Screenshots: `browser-screenshots/dark-profile.png`, `dark-table-real.png`, `dark-chart-real.png`, `dark-settings-real.png`, `dark-sidebar-real.png`, `light-table-real.png`. |
 
+
+## M15 (1.2.0) — agent figure tools, verifiable QA and limited PGF
+
+Date: 2026-12-12 · plugin 1.2.0 (local, not published)
+
+| Item | Result |
+|---|---|
+| Agent tools | `data_figure` rendered an SVG from an agent prompt and returned a bounded QA summary; `data_figure_script` exported a bundle and `validate=true` returned PASS. |
+| Printed size | QA reports effective printed point size and severity; Science preset corrected to 57 mm, with Nature 120, Cell single/double and IEEE single added. |
+| Color-blind | Deuteranopia palette preflight added to QA; current fixed palette reports no risk pairs. |
+| PDF/SVG QA | PDF reports raster-object and embedded-font counts; SVG reports editable text elements. Tested with actual exports. |
+| PGF | Limited one-panel bar/line/scatter export writes `.tex` plus a safe-named data CSV; no TeX is required at export time. |
+| Tests | `npm test` → **22/22** sidecar tests; route smoke remains **25/25** on a clean profile. |
+| Publication | Not published; version 1.2.0 is local. |
 
 ## M14 (1.1.1) — multi-range selection, worktable manager, join and refresh
 

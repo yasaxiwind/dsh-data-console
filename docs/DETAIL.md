@@ -42,6 +42,8 @@ read on your machine and never uploaded.
 | `data_profile` | Column profile, optionally for a subset of columns |
 | `data_query` | Read-only SQL over `data` and `ds<id>`; at most 50 rows |
 | `data_export` | Write the table or a query result to CSV/XLSX |
+| `data_figure` | Render a Figure Studio spec and return a file path plus QA metadata |
+| `data_figure_script` | Export a standalone Python reproduction bundle |
 
 ## Requirements and limits
 

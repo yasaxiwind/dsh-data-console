@@ -326,6 +326,25 @@ class SidecarTests(unittest.TestCase):
             self.assertIn(key, preview["stats"])
 
     @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "matplotlib is not installed")
+    def test_pgf_export(self):
+        dataset_id = self.open("sensor.csv")["dataset"]["id"]
+        spec = {
+            "widthMm": 89, "heightMm": 65, "fontSize": 7, "preset": "nature-single",
+            "panels": [{"kind": "bar", "x": "channel", "y": "value"}],
+        }
+        tex_path = self.dir / "figure.tex"
+        result = self.side.ok("figure", dataset=dataset_id, spec=spec, format="pgf", path=str(tex_path))
+        self.assertTrue(tex_path.exists())
+        self.assertTrue(Path(result["sourcePath"]).exists())
+        text = tex_path.read_text(encoding="utf-8")
+        self.assertIn(r"\begin{axis}", text)
+        self.assertIn(r"\addplot table", text)
+        self.assertIn("symbolic x coords", text)
+        data = Path(result["sourcePath"]).read_text(encoding="utf-8")
+        self.assertIn("category", data.splitlines()[0])
+        self.assertEqual(result["stats"]["qa"]["limited"], True)
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "matplotlib is not installed")
     def test_figure_script_export(self):
         dataset_id = self.open("genes.csv")["dataset"]["id"]
         spec = {

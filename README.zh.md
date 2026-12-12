@@ -12,7 +12,7 @@
 
 配套的 **`dsh-excel-limited-editor`** XLSX 编辑器可以把一块或多块选区发送到数据工作台，作为独立数据集或工作集来源。数据台可以管理来源、映射列、连接数据集，并从工作簿刷新选区。接口、元数据和列规则见 [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)。
 
-当前版本：**1.1.1**。
+当前已发布版本：**1.1.1**。1.2.0 的功能改动在本目录准备中，尚未发布。
 
 ![数据工作台：数据集列表、列画像、可排序表格和柱状图](docs/preview.svg)
 
@@ -65,7 +65,7 @@ dsh plugin --profile <profile> add ./dsh-data-console-1.1.1.tgz
   - **SQL** — 已加载的表在内存 SQLite 中名为 `data`；其他打开的数据集按 id（`ds2`、`ds3`…）可用，因此可以 JOIN。结果在面板内分页。
   - **表格筛选** — 输入 SQL `WHERE` 表达式（例如 `value > 50 and channel = 'A1'`），应用到表格；筛选结果内仍可排序，也可清除。
   - **图表** — 折线、面积、柱状、堆积柱、组合、饼图、环形、散点、气泡、雷达、直方图、箱线、热力、瀑布、帕累托、树状、旭日、漏斗和股价（共 19 种）。由 Python sidecar 计算，Client 用 SVG 绘制（不依赖 matplotlib）；可导出 CSV 或 2 倍 PNG。
-  - **科研绘图（Figure Studio）** — 论文级单图/多面板：分组柱 + 误差条、趋势线、散点/回归、箱线、热图、火山图、ROC、森林图和 Kaplan-Meier 生存曲线。支持期刊宽度预设、SD/SEM/95% CI、原始点、共享图例/坐标轴、panel 标签、手动或置换检验显著性（Bonferroni/Holm/BH 校正）、投稿前 QA 清单、SVG/PDF/PNG/TIFF 导出、source data CSV、figure spec 保存/载入和独立 Python 复现包。Figure Studio 需要可选的 matplotlib；其余功能不依赖它。
+  - **科研绘图（Figure Studio）** — 论文级单图/多面板：分组柱 + 误差条、趋势线、散点/回归、箱线、热图、火山图、ROC、森林图和 Kaplan-Meier 生存曲线。支持 Nature/Science/Cell/IEEE 期刊宽度预设、SD/SEM/95% CI、原始点、共享图例/坐标轴、panel 标签、手动或置换检验显著性（Bonferroni/Holm/BH 校正）、投稿前 QA 清单、SVG/PDF/PNG/TIFF 导出、source data CSV、figure spec 保存/载入和独立 Python 复现包。QA 会报告印刷字号、色盲预检、PDF 位图/字体嵌入和 SVG 可编辑文字；PGFPlots 导出支持单 panel 的 bar/line/scatter，生成 `.tex` 和数据 CSV，不含误差条或显著性括号。Figure Studio 需要可选的 matplotlib；其余功能不依赖它。
   - **导出** — 整张表或 SQL 查询结果导出为 CSV（UTF-8 带 BOM）或 XLSX。
   - **会话** — 某个会话打开的数据集在该会话中排在最前；在其他会话中标记为 **其他会话**。同时打开多个数据集时，未显式指定 id 的工具会优先选择当前会话的数据集。
   - **恢复与最近打开** — 关闭时打开的数据集（最多 8 个）会在下次启动时后台恢复；最近打开的 20 个文件列在侧栏，可一键重开、可清空。记录保存在 `$DSH_HOME/data-console/datasets.json`；内部选区快照不会出现在「最近打开」。
@@ -80,8 +80,10 @@ dsh plugin --profile <profile> add ./dsh-data-console-1.1.1.tgz
 | `data_profile` | 查看一个数据集的列画像，可限定列 |
 | `data_query` | 对已打开数据集执行 SQL（`data` 和 `ds<id>` 表）；最多返回 50 行、每格 80 字符 |
 | `data_export` | 把表格或一条查询结果写入 CSV/XLSX，返回路径 |
+| `data_figure` | 按 Figure Studio spec 渲染单图/多面板，返回文件路径和 QA 摘要；支持 SVG/PDF/PNG/TIFF 和有限的 PGFPlots 输出 |
+| `data_figure_script` | 导出独立 Python 复现包；可选运行一次验证输出 |
 
-工具输出刻意保持有界：模型拿到的是紧凑摘要，而不是整表转储。
+工具输出刻意保持有界：模型拿到的是紧凑摘要，而不是整表转储；`data_figure` 不返回 base64 图片。
 
 ## 运行要求
 
@@ -113,13 +115,14 @@ dsh plugin --profile <profile> add ./dsh-data-console-1.1.1.tgz
 - 单个 Excel 选区限制为 50,000 行、200 列、200,000 个单元格。追加要求列名和顺序一致；工作集可跨多次发送增长。
 - 图表上限：折线/柱状/组合每系列 400 点，散点 1,500 点，股价 300 根蜡烛，树状/旭日 8 组 × 30 叶，漏斗 20 阶段，热力 20×12 格，箱线 12 组。
 - 科研绘图：单图最多 6 个 panel；自动显著性 control 策略最多 20 个类别，all-pairs 最多 12 个；SVG/PDF 文字保持可编辑；复现包可独立用 pandas/numpy/matplotlib 运行。
+- 有限 PGFPlots：单 panel 的 bar/line/scatter，不含误差条或显著性括号；生成的 `.tex` 需要用户自己的 LaTeX 环境加载 `pgfplots`，本插件不安装 TeX。
 - Python sidecar 空闲 10 分钟后退出。数据集元数据仍保留在 Host；下一次表格/图表/SQL/导出会按原 id 重新打开（文件已删除时会给出明确错误，而不是空视图）。
 - 侧栏模式通过在对话列上设置 `margin-right` 预留宽度；窗口窄于 900 px 时变成全宽抽屉，数据集列表折叠为下拉框和打开按钮。
 - 面板是框架浮层，不是对话标签页。
 
 ## 测试
 
-- `npm test` — JavaScript 语法检查和 Python sidecar 测试（21 个协议测试：打开/画像/预览/筛选/查询/多表/只读/图表/导出/截断/GB18030/重开/股价/选区/范围/表格/连接、科研绘图和复现包）。
+- `npm test` — JavaScript 语法检查和 Python sidecar 测试（22 个协议测试：打开/画像/预览/筛选/查询/多表/只读/图表/导出/截断/GB18030/重开/股价/选区/范围/表格/连接、科研绘图、PGF 源码和复现包）。
 - `npm run test:routes` — 对运行中的 Host 测试 `open`/去重/`meta`/`preview`/筛选/`query`/`settings`/选区导入/追加/列不匹配/多块/工作集管理/连接/快照清理/`close`（当前 25 条断言）；Host 不可达或没有浏览器会话凭据时会跳过。可用 `DSH_WEB_URL` 指定其他端口。运行前先关闭同一 Host 的其他 GUI 标签页：DSH 每个 authority 只保留一个浏览器会话，活跃标签页可能让新签发的 cookie 失效。
 - `npm run verify:package` — 检查发布清单、locale、详情文档、图标、exports 和文件列表。
 - `npm run market:build` — 重新生成 `market/index.json`（format-1 插件市场索引）。

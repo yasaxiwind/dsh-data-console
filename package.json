@@ -1,6 +1,6 @@
 {
   "name": "dsh-data-console",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Local data console for DeepSeek Harness: CSV/Excel, multi-range Excel selection import, worktable source management and column mapping, dataset joins, source refresh, column profiles, SQL, 19 exploratory charts, a publication-oriented Figure Studio, exports and bounded agent tools.",
   "keywords": [
     "dsh",
