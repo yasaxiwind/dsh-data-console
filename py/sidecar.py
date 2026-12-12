@@ -1372,7 +1372,7 @@ def figure_of(dataset: Dataset, spec: dict, out_path: str | None = None, ax=None
             fps = np.cumsum(1 - binary)
             tpr = np.concatenate([[0.0], tps / tps[-1]])
             fpr = np.concatenate([[0.0], fps / fps[-1]])
-            auc = float(np.trapz(tpr, fpr))
+            auc = float(np.trapezoid(tpr, fpr) if hasattr(np, "trapezoid") else np.trapz(tpr, fpr))
             auc_values.append(auc)
             label = f"AUC {auc:.2f}" if group is None else f"{group} (AUC {auc:.2f})"
             ax.step(fpr, tpr, where="post", color=palette[series_index % len(palette)], linewidth=1.1, label=label)

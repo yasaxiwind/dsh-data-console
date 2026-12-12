@@ -156,7 +156,7 @@ def draw_roc(ax, data, panel):
     binary = binary[order]
     tpr = np.concatenate([[0], np.cumsum(binary) / binary.sum()])
     fpr = np.concatenate([[0], np.cumsum(1 - binary) / (1 - binary).sum()])
-    auc = float(np.trapz(tpr, fpr))
+    auc = float(np.trapezoid(tpr, fpr) if hasattr(np, "trapezoid") else np.trapz(tpr, fpr))
     ax.step(fpr, tpr, where="post", color=PALETTE[0], label=f"AUC {auc:.2f}")
     ax.plot([0, 1], [0, 1], "--", color="#9CA3AF", linewidth=0.7)
     ax.set_xlim(0, 1)
