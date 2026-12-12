@@ -709,6 +709,7 @@ export function apply(ctx, config) {
    */
   async function openSelection(body, sessionId) {
     if (body === null || typeof body !== 'object') throw selectionFailure('INVALID_SELECTION', 'a selection payload is required')
+    if (Array.isArray(body.blocks)) return await openSelectionBlocks(body, sessionId)
     const rawColumns = Array.isArray(body.columns) ? body.columns : null
     const rawRows = Array.isArray(body.rows) ? body.rows : null
     if (rawColumns === null || rawColumns.length === 0) throw selectionFailure('INVALID_SELECTION', 'columns are required')
@@ -743,13 +744,15 @@ export function apply(ctx, config) {
       })
     })
     const rawSource = body.source !== null && typeof body.source === 'object' ? body.source : {}
-    const source = {
-      path: typeof rawSource.path === 'string' ? rawSource.path.slice(0, 2000) : '',
-      sheet: typeof rawSource.sheet === 'string' ? rawSource.sheet.slice(0, 200) : '',
-      range: typeof rawSource.range === 'string' ? rawSource.range.slice(0, 200) : '',
-      modified: rawSource.modified === true,
+    const source = normalizeSelectionSource(rawSource)
+    if (source === null) throw selectionFailure('INVALID_SELECTION', 'selection source path and range are required')
+    if (!Number.isInteger(source.rowCount)) source.rowCount = rows.length
+    const incomingSources = Array.isArray(body.sources)
+      ? body.sources.map(normalizeSelectionSource).filter(Boolean)
+      : [source]
+    for (const item of incomingSources) {
+      if (!Number.isInteger(item.rowCount)) item.rowCount = rows.length
     }
-    if (source.path === '' || source.range === '') throw selectionFailure('INVALID_SELECTION', 'selection source path and range are required')
     const mode = body.mode === 'append' || body.mode === 'separate'
       ? body.mode
       : effectiveSettings().multiSelectionMode
@@ -759,7 +762,7 @@ export function apply(ctx, config) {
     let target = null
     let worktable = false
     let allRows = rows
-    let sources = [source]
+    let sources = incomingSources.length > 0 ? incomingSources : [source]
     let name = requestedName || fallbackName
     if (mode === 'append') {
       worktable = true
@@ -782,7 +785,7 @@ export function apply(ctx, config) {
         }
         if (!Array.isArray(existing)) throw selectionFailure('SCHEMA_MISMATCH', 'the worktable file is not a selection snapshot')
         allRows = existing.concat(rows)
-        sources = Array.isArray(target.origin?.sources) ? [...target.origin.sources, source] : [source]
+        sources = Array.isArray(target.origin?.sources) ? [...target.origin.sources, ...sources] : sources
         name = target.name || '工作集'
       } else {
         name = '工作集'
@@ -827,6 +830,441 @@ export function apply(ctx, config) {
       dataset: publicDataset(record),
       profile: record.profile,
     }
+  }
+
+  /**
+   * Normalize one selection source descriptor.
+   * @param {unknown} raw - source object.
+   * @returns {object | null} normalized source or null.
+   */
+  function normalizeSelectionSource(raw) {
+    if (raw === null || typeof raw !== 'object') return null
+    const source = {
+      path: typeof raw.path === 'string' ? raw.path.slice(0, 2000) : '',
+      sheet: typeof raw.sheet === 'string' ? raw.sheet.slice(0, 200) : '',
+      range: typeof raw.range === 'string' ? raw.range.slice(0, 200) : '',
+      a1: typeof raw.a1 === 'string' ? raw.a1.slice(0, 50) : '',
+      header: raw.header === true,
+      modified: raw.modified === true,
+      ...(Number.isInteger(raw.rowCount) ? { rowCount: raw.rowCount } : {}),
+    }
+    if (source.path === '' || source.range === '') return null
+    return source
+  }
+
+  /**
+   * Import several non-contiguous Excel blocks in one request.
+   * Separate mode creates one dataset per block; append mode concatenates the
+   * blocks after requiring identical columns and then appends to the worktable.
+   * @param {object} body - request with a `blocks` array.
+   * @param {string | null} sessionId - owner session.
+   * @returns {Promise<object>} datasets, first dataset and mode.
+   */
+  async function openSelectionBlocks(body, sessionId) {
+    const blocks = body.blocks.filter(block => block !== null && typeof block === 'object')
+    if (blocks.length === 0) throw selectionFailure('INVALID_SELECTION', 'at least one selection block is required')
+    const mode = body.mode === 'append' || body.mode === 'separate'
+      ? body.mode
+      : effectiveSettings().multiSelectionMode
+    if (mode === 'separate') {
+      const results = []
+      for (let index = 0; index < blocks.length; index += 1) {
+        const block = blocks[index]
+        const suffix = block.source?.range ? ` · ${block.source.range}` : ` · ${index + 1}`
+        const name = typeof block.name === 'string' && block.name.trim() !== ''
+          ? block.name
+          : (typeof body.name === 'string' && body.name.trim() !== '' ? `${body.name.trim()}${suffix}` : '')
+        results.push(await openSelection({
+          ...block,
+          blocks: undefined,
+          mode: 'separate',
+          name,
+        }, sessionId))
+      }
+      const datasets = results.map(result => result.dataset)
+      return {
+        mode,
+        worktable: false,
+        dataset: datasets[0],
+        datasets,
+        profile: results[0]?.profile ?? null,
+      }
+    }
+
+    const first = blocks[0]
+    const columns = Array.isArray(first.columns) ? first.columns : []
+    if (columns.length === 0) throw selectionFailure('INVALID_SELECTION', 'the first selection block has no columns')
+    const rows = []
+    const sources = []
+    for (const block of blocks) {
+      if (!Array.isArray(block.columns) || block.columns.length !== columns.length
+        || block.columns.some((value, index) => value !== columns[index])) {
+        throw selectionFailure('SCHEMA_MISMATCH',
+          'all selection blocks must have identical columns before they can be appended')
+      }
+      if (!Array.isArray(block.rows)) throw selectionFailure('INVALID_SELECTION', 'a selection block has no rows')
+      rows.push(...block.rows)
+      const source = normalizeSelectionSource(block.source)
+      if (source !== null) sources.push({ ...source, rowCount: block.rows.length })
+    }
+    return await openSelection({
+      ...body,
+      blocks: undefined,
+      mode: 'append',
+      columns,
+      rows,
+      source: sources[0] ?? first.source,
+      sources,
+      name: typeof body.name === 'string' ? body.name : '工作集',
+    }, sessionId)
+  }
+
+  /**
+   * Join two open datasets and register the result as a new dataset.
+   * @param {object} body - left, right, keys, how and name.
+   * @param {string | null} sessionId - owner session.
+   * @returns {Promise<object>} joined dataset and profile.
+   */
+  async function openJoin(body, sessionId) {
+    const left = datasets.get(body.left)
+    const right = datasets.get(body.right)
+    if (left === undefined || right === undefined) throw selectionFailure('UNKNOWN_DATASET', 'both datasets must be open')
+    if (left.id === right.id) throw selectionFailure('INVALID_JOIN', 'choose two different datasets')
+    const leftKey = typeof body.leftKey === 'string' ? body.leftKey.trim() : ''
+    const rightKey = typeof body.rightKey === 'string' ? body.rightKey.trim() : ''
+    if (leftKey === '' || rightKey === '') throw selectionFailure('INVALID_JOIN', 'both join keys are required')
+    const how = body.how === 'left' || body.how === 'outer' ? body.how : 'inner'
+    const keepColumns = Array.isArray(body.columns)
+      ? body.columns.filter(column => typeof column === 'string' && column.trim() !== '').map(column => column.trim())
+      : null
+    await ensureDatasetLive(left)
+    await ensureDatasetLive(right)
+    mkdirSync(SELECTION_DIR, { recursive: true })
+    const stamp = `${Date.now()}-${createHash('sha1').update(`${left.id}:${right.id}:${leftKey}:${rightKey}:${how}`).digest('hex').slice(0, 10)}`
+    const path = join(SELECTION_DIR, `join-${stamp}.json`)
+    let result
+    try {
+      result = await sidecar.call('join', {
+        left: left.id,
+        right: right.id,
+        leftKey,
+        rightKey,
+        how,
+        path,
+        ...(keepColumns !== null && keepColumns.length > 0 ? { columns: keepColumns } : {}),
+      }, 180_000)
+    } catch (error) {
+      rmSync(path, { force: true })
+      throw error
+    }
+    let opened
+    try {
+      opened = await openDataset(path, undefined, null, sessionId)
+    } catch (error) {
+      rmSync(path, { force: true })
+      throw error
+    }
+    const record = datasets.get(opened.dataset.id)
+    if (record === undefined) throw new Error('the joined dataset disappeared while opening')
+    const name = typeof body.name === 'string' && body.name.trim() !== ''
+      ? body.name.trim().slice(0, 120)
+      : `${left.name} ⋈ ${right.name}`
+    record.name = name
+    record.origin = {
+      kind: 'join',
+      worktable: false,
+      columns: Array.isArray(result.columns) ? result.columns : [],
+      sources: [left, right].flatMap(item => (Array.isArray(item.origin?.sources) ? item.origin.sources : [])),
+      left: { id: left.id, name: left.name },
+      right: { id: right.id, name: right.name },
+      leftKey,
+      rightKey,
+      how,
+      createdAt: Date.now(),
+    }
+    rememberDataset(record)
+    forgetRecent(record.path)
+    return { dataset: publicDataset(record), profile: record.profile }
+  }
+
+  /**
+   * Write one selection/worktable snapshot and register it as a dataset.
+   * @param {object} options - columns, rows, sources, name, worktable and kind.
+   * @param {string | null} sessionId - owner session.
+   * @returns {Promise<object>} dataset record and profile.
+   */
+  async function writeSelectionDataset(options, sessionId) {
+    const columns = options.columns
+    const rows = options.rows
+    const records = rows.map(row => Object.fromEntries(columns.map((column, index) => [column, row[index]])))
+    mkdirSync(SELECTION_DIR, { recursive: true })
+    const stamp = `${Date.now()}-${createHash('sha1').update(JSON.stringify({ columns, records, sources: options.sources })).digest('hex').slice(0, 10)}`
+    const path = join(SELECTION_DIR, `${options.kind || 'selection'}-${stamp}.json`)
+    writeFileSync(path, `${JSON.stringify(records)}\n`, 'utf8')
+    let opened
+    try {
+      opened = await openDataset(path, undefined, null, sessionId)
+    } catch (error) {
+      rmSync(path, { force: true })
+      throw error
+    }
+    const record = datasets.get(opened.dataset.id)
+    if (record === undefined) throw new Error('the selection dataset disappeared while opening')
+    record.name = options.name
+    record.origin = {
+      kind: options.kind || 'selection',
+      worktable: options.worktable === true,
+      columns,
+      sources: options.sources,
+      createdAt: Date.now(),
+      ...(options.extra || {}),
+    }
+    rememberDataset(record)
+    forgetRecent(record.path)
+    return { record, profile: record.profile }
+  }
+
+  /**
+   * Remove one selection/join dataset and its snapshot.
+   * @param {object} record - dataset record.
+   * @returns {Promise<void>}
+   */
+  async function closeSelectionRecord(record) {
+    datasets.delete(record.id)
+    await sidecar.call('close', { dataset: record.id }).catch(() => {})
+    forgetDataset(record)
+    forgetRecent(record.path)
+    if (record.path.startsWith(SELECTION_DIR)) rmSync(record.path, { force: true })
+  }
+
+  /**
+   * Read columns and rows from one open dataset.
+   * Selection/join snapshots are read directly; other files go through the sidecar.
+   * @param {object} record - dataset record.
+   * @returns {Promise<{columns: string[], rows: any[][]}>} table data.
+   */
+  async function tableOfDataset(record) {
+    if (record.path.startsWith(SELECTION_DIR) && Array.isArray(record.origin?.columns)) {
+      const records = JSON.parse(readFileSync(record.path, 'utf8'))
+      if (!Array.isArray(records)) throw selectionFailure('INVALID_DATASET', 'the snapshot is not an array')
+      const columns = record.origin.columns.map(String)
+      return {
+        columns,
+        rows: records.map(item => columns.map(column => (item !== null && typeof item === 'object' ? item[column] ?? null : null))),
+      }
+    }
+    const table = await sidecar.call('table', { dataset: record.id, limit: 200_000 }, 180_000)
+    return { columns: table.columns.map(String), rows: table.rows }
+  }
+
+  /**
+   * Read a worktable and split its rows by source row counts.
+   * @param {object} record - worktable record.
+   * @returns {Promise<{columns: string[], rows: any[][], sources: object[], segments: any[][][]}>} state.
+   */
+  async function worktableState(record) {
+    const table = await tableOfDataset(record)
+    const sources = Array.isArray(record.origin?.sources) ? record.origin.sources : []
+    const counts = sources.map(source => Number(source.rowCount))
+    if (sources.length === 0 || counts.some(count => !Number.isInteger(count) || count < 0)
+      || counts.reduce((total, count) => total + count, 0) !== table.rows.length) {
+      throw selectionFailure('LEGACY_WORKTABLE', 'this worktable was created before source row counts were recorded; re-send a selection to create a manageable worktable')
+    }
+    const segments = []
+    let offset = 0
+    for (const count of counts) {
+      segments.push(table.rows.slice(offset, offset + count))
+      offset += count
+    }
+    return { ...table, sources, segments }
+  }
+
+  /**
+   * Replace a worktable with new columns, rows and source metadata.
+   * @param {object} record - old worktable.
+   * @param {object} state - columns, rows, sources and optional name.
+   * @param {string | null} sessionId - owner session.
+   * @returns {Promise<object>} new dataset and profile.
+   */
+  async function replaceWorktable(record, state, sessionId) {
+    const created = await writeSelectionDataset({
+      columns: state.columns,
+      rows: state.rows,
+      sources: state.sources,
+      name: state.name || record.name || '工作集',
+      worktable: true,
+      kind: 'selection',
+    }, sessionId)
+    await closeSelectionRecord(record)
+    return { dataset: publicDataset(created.record), profile: created.profile }
+  }
+
+  /**
+   * Return the source list and columns of a worktable.
+   * @param {string} id - dataset id.
+   * @returns {object} worktable info.
+   */
+  function worktableInfo(id) {
+    const record = datasets.get(id)
+    if (record === undefined) throw selectionFailure('UNKNOWN_DATASET', 'unknown dataset')
+    if (record.origin?.worktable !== true) throw selectionFailure('NOT_WORKTABLE', 'this dataset is not a worktable')
+    return {
+      dataset: publicDataset(record),
+      columns: Array.isArray(record.origin.columns) ? record.origin.columns : [],
+      sources: Array.isArray(record.origin.sources) ? record.origin.sources : [],
+    }
+  }
+
+  /**
+   * Rename, reorder, remove or append to a worktable.
+   * @param {object} body - action and parameters.
+   * @param {string | null} sessionId - owner session.
+   * @returns {Promise<object>} updated dataset and profile.
+   */
+  async function mutateWorktable(body, sessionId) {
+    const record = datasets.get(body.dataset)
+    if (record === undefined) throw selectionFailure('UNKNOWN_DATASET', 'unknown dataset')
+    if (record.origin?.worktable !== true) throw selectionFailure('NOT_WORKTABLE', 'this dataset is not a worktable')
+    const action = body.action
+    if (action === 'rename') {
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : ''
+      if (name === '') throw selectionFailure('INVALID_WORKTABLE', 'a name is required')
+      record.name = name
+      rememberDataset(record)
+      return { dataset: publicDataset(record), profile: record.profile }
+    }
+    const state = await worktableState(record)
+    if (action === 'remove-source') {
+      const index = Number(body.index)
+      if (!Number.isInteger(index) || index < 0 || index >= state.sources.length) {
+        throw selectionFailure('INVALID_WORKTABLE', 'source index is out of range')
+      }
+      if (state.sources.length <= 1) {
+        throw selectionFailure('INVALID_WORKTABLE', 'a worktable must keep at least one source')
+      }
+      state.sources.splice(index, 1)
+      state.segments.splice(index, 1)
+      return await replaceWorktable(record, {
+        columns: state.columns,
+        rows: state.segments.flat(),
+        sources: state.sources,
+        name: record.name,
+      }, sessionId)
+    }
+    if (action === 'move-source') {
+      const from = Number(body.from)
+      const to = Number(body.to)
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0
+        || from >= state.sources.length || to >= state.sources.length) {
+        throw selectionFailure('INVALID_WORKTABLE', 'source positions are out of range')
+      }
+      const [source] = state.sources.splice(from, 1)
+      state.sources.splice(to, 0, source)
+      const [segment] = state.segments.splice(from, 1)
+      state.segments.splice(to, 0, segment)
+      return await replaceWorktable(record, {
+        columns: state.columns,
+        rows: state.segments.flat(),
+        sources: state.sources,
+        name: record.name,
+      }, sessionId)
+    }
+    if (action === 'append-mapped') {
+      const sourceRecord = datasets.get(body.sourceId)
+      if (sourceRecord === undefined) throw selectionFailure('UNKNOWN_DATASET', 'unknown source dataset')
+      if (sourceRecord.id === record.id) throw selectionFailure('INVALID_WORKTABLE', 'choose a different source dataset')
+      const sourceTable = await tableOfDataset(sourceRecord)
+      const mapping = body.mapping !== null && typeof body.mapping === 'object' ? body.mapping : {}
+      const sourceIndex = new Map(sourceTable.columns.map((column, index) => [column, index]))
+      const mappedRows = sourceTable.rows.map(row => state.columns.map(column => {
+        const sourceColumn = typeof mapping[column] === 'string' ? mapping[column] : column
+        const index = sourceIndex.get(sourceColumn)
+        return index === undefined ? null : row[index]
+      }))
+      const source = {
+        path: sourceRecord.path,
+        sheet: sourceRecord.sheet ?? '',
+        range: sourceRecord.name,
+        modified: false,
+        rowCount: mappedRows.length,
+        mappedFrom: sourceRecord.name,
+      }
+      return await replaceWorktable(record, {
+        columns: state.columns,
+        rows: state.segments.flat().concat(mappedRows),
+        sources: [...state.sources, source],
+        name: record.name,
+      }, sessionId)
+    }
+    throw selectionFailure('INVALID_WORKTABLE', `unknown worktable action: ${action}`)
+  }
+
+  /**
+   * Refresh a selection/worktable from its original Excel ranges, or re-read a
+   * file-backed dataset.
+   * @param {string} id - dataset id.
+   * @param {string | null} sessionId - owner session.
+   * @returns {Promise<object>} refreshed dataset and profile.
+   */
+  async function refreshDataset(id, sessionId) {
+    const record = datasets.get(id)
+    if (record === undefined) throw selectionFailure('UNKNOWN_DATASET', 'unknown dataset')
+    if (record.origin?.kind === 'join') {
+      throw selectionFailure('REFRESH_UNAVAILABLE', 'joined datasets cannot be refreshed from a single source')
+    }
+    if (record.origin?.kind !== 'selection') {
+      const result = await sidecar.call('reopen', {
+        dataset: record.id,
+        path: record.path,
+        sheet: record.requestedSheet ?? null,
+        maxRows: effectiveSettings().maxRows,
+      }, 180_000)
+      if (result.profile !== undefined) record.profile = result.profile
+      if (result.dataset !== undefined) {
+        record.rows = result.dataset.rows
+        record.cols = result.dataset.cols
+        record.memoryBytes = result.dataset.memoryBytes
+        record.truncated = result.dataset.truncated === true
+      }
+      record.generation = sidecar.generation
+      record.openedAt = Date.now()
+      rememberDataset(record)
+      return { dataset: publicDataset(record), profile: record.profile }
+    }
+    const sources = Array.isArray(record.origin.sources) ? record.origin.sources : []
+    if (sources.length === 0 || sources.some(source => typeof source.a1 !== 'string' || source.a1 === '')) {
+      throw selectionFailure('REFRESH_UNAVAILABLE',
+        'this selection has no recorded A1 range; send the selection again from the Excel editor')
+    }
+    const columns = Array.isArray(record.origin.columns) ? record.origin.columns : []
+    const rows = []
+    const nextSources = []
+    for (const source of sources) {
+      const result = await sidecar.call('range', {
+        path: source.path,
+        sheet: source.sheet,
+        a1: source.a1,
+        header: source.header === true,
+      }, 180_000)
+      const sourceRows = Array.isArray(result.rows) ? result.rows : []
+      for (const row of sourceRows) {
+        if (!Array.isArray(row) || row.length !== columns.length) {
+          throw selectionFailure('REFRESH_UNAVAILABLE', 'the source range no longer matches the saved columns')
+        }
+        rows.push(row)
+      }
+      nextSources.push({ ...source, rowCount: sourceRows.length, modified: false })
+    }
+    const created = await writeSelectionDataset({
+      columns,
+      rows,
+      sources: nextSources,
+      name: record.name,
+      worktable: record.origin.worktable === true,
+      kind: 'selection',
+    }, sessionId)
+    await closeSelectionRecord(record)
+    return { dataset: publicDataset(created.record), profile: created.profile }
   }
 
   /**
@@ -890,6 +1328,19 @@ export function apply(ctx, config) {
    * @returns {object} the public shape.
    */
   function publicDataset(record) {
+    let origin = record.origin ?? null
+    if (origin !== null && Array.isArray(origin.sources) && origin.sources.length > 0) {
+      let stale = false
+      for (const source of origin.sources) {
+        if (typeof source.path !== 'string' || source.path === '') continue
+        try {
+          if (statSync(source.path).mtimeMs > (origin.createdAt ?? record.openedAt ?? 0) + 2000) stale = true
+        } catch {
+          // A missing source is reported by refresh, not by the dataset list.
+        }
+      }
+      if (stale) origin = { ...origin, stale: true }
+    }
     return {
       id: record.id,
       path: record.path,
@@ -903,7 +1354,7 @@ export function apply(ctx, config) {
       memoryBytes: record.memoryBytes ?? 0,
       openedAt: record.openedAt,
       ownerSessionId: record.ownerSessionId ?? null,
-      origin: record.origin ?? null,
+      origin,
     }
   }
 
@@ -1331,8 +1782,11 @@ export function apply(ctx, config) {
         const code = error?.code ?? 'ERROR'
         const status = code === 'NO_PYTHON' ? 503
           : code === 'SCHEMA_MISMATCH' ? 409
-            : code === 'INVALID_SELECTION' || code === 'SELECTION_LIMIT' ? 400
-              : /not found|unknown dataset|required|unsupported|limit is/.test(message) ? 400 : 500
+            : code === 'UNKNOWN_DATASET' ? 404
+              : code === 'INVALID_SELECTION' || code === 'SELECTION_LIMIT' || code === 'INVALID_WORKTABLE'
+                || code === 'LEGACY_WORKTABLE' || code === 'NOT_WORKTABLE' || code === 'INVALID_JOIN'
+                || code === 'REFRESH_UNAVAILABLE' ? 400
+                : /not found|unknown dataset|required|unsupported|limit is/.test(message) ? 400 : 500
         return json(status, { ok: false, error: { code: String(code), message } })
       }
     }
@@ -1394,6 +1848,38 @@ export function apply(ctx, config) {
       fetch: route(async (request) => {
         const body = await request.json()
         return await openSelection(body, typeof body.sessionId === 'string' ? body.sessionId : null)
+      }),
+    },
+    {
+      path: '/api/data-console/join',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => {
+        const body = await request.json()
+        return await openJoin(body, typeof body.sessionId === 'string' ? body.sessionId : null)
+      }),
+    },
+    {
+      path: '/api/data-console/refresh',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => {
+        const body = await request.json()
+        if (typeof body.dataset !== 'string' || body.dataset === '') throw new Error('dataset is required')
+        return await refreshDataset(body.dataset, typeof body.sessionId === 'string' ? body.sessionId : null)
+      }),
+    },
+    {
+      path: '/api/data-console/worktable',
+      methods: ['GET', 'POST'],
+      requestBody: 'buffered',
+      fetch: route(async (request) => {
+        if (request.method === 'GET') {
+          const id = new URL(request.url).searchParams.get('dataset')
+          return worktableInfo(id)
+        }
+        const body = await request.json()
+        return await mutateWorktable(body, typeof body.sessionId === 'string' ? body.sessionId : null)
       }),
     },
     {
@@ -1481,7 +1967,8 @@ export function apply(ctx, config) {
         datasets.delete(record.id)
         forgetDataset(record)
         await sidecar.call('close', { dataset: record.id }).catch(() => {})
-        if (record.origin?.kind === 'selection' && record.path.startsWith(SELECTION_DIR)) {
+        if ((record.origin?.kind === 'selection' || record.origin?.kind === 'join')
+          && record.path.startsWith(SELECTION_DIR)) {
           forgetRecent(record.path)
           rmSync(record.path, { force: true })
         }

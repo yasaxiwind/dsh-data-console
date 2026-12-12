@@ -242,6 +242,32 @@ const MAX_UPLOAD_MB = 100
       selection: 'Excel 选区',
       worktable: '工作集',
       selectionSources: '{count} 个来源',
+      workspace: '工作集 / 连接',
+      worktableManager: '工作集管理',
+      joinManager: '数据集连接',
+      workspaceName: '名称',
+      workspaceSources: '来源',
+      workspaceAddSource: '追加数据集',
+      workspaceMapping: '列映射',
+      workspaceAppend: '追加',
+      workspacePreview: '追加后预计 {rows} 行',
+      workspaceMoveUp: '上移',
+      workspaceMoveDown: '下移',
+      workspaceRemove: '移除',
+      workspaceNoWorktable: '还没有工作集；先从一个 Excel 选区追加一次。',
+      joinLeft: '左数据集',
+      joinRight: '右数据集',
+      joinLeftKey: '左连接键',
+      joinRightKey: '右连接键',
+      joinHow: '连接方式',
+      joinInner: '内连接',
+      joinLeftJoin: '左连接',
+      joinOuter: '外连接',
+      joinCreate: '创建连接数据集',
+      joinColumns: '保留列（逗号分隔，空为全部）',
+      refreshSource: '刷新来源',
+      refreshed: '来源已刷新',
+      sourceStale: '来源已更新',
       memory: '内存',
       truncatedNote: '文件超过行数上限，只读取了前 {rows} 行。',
       filter: '筛选',
@@ -490,6 +516,32 @@ const MAX_UPLOAD_MB = 100
       selection: 'Excel selection',
       worktable: 'Worktable',
       selectionSources: '{count} sources',
+      workspace: 'Worktable / Join',
+      worktableManager: 'Worktable manager',
+      joinManager: 'Join datasets',
+      workspaceName: 'Name',
+      workspaceSources: 'Sources',
+      workspaceAddSource: 'Append dataset',
+      workspaceMapping: 'Column mapping',
+      workspaceAppend: 'Append',
+      workspacePreview: 'About {rows} rows after append',
+      workspaceMoveUp: 'Move up',
+      workspaceMoveDown: 'Move down',
+      workspaceRemove: 'Remove',
+      workspaceNoWorktable: 'No worktable yet; append an Excel selection first.',
+      joinLeft: 'Left dataset',
+      joinRight: 'Right dataset',
+      joinLeftKey: 'Left key',
+      joinRightKey: 'Right key',
+      joinHow: 'Join type',
+      joinInner: 'Inner',
+      joinLeftJoin: 'Left',
+      joinOuter: 'Outer',
+      joinCreate: 'Create joined dataset',
+      joinColumns: 'Keep columns (comma separated; empty = all)',
+      refreshSource: 'Refresh source',
+      refreshed: 'Source refreshed',
+      sourceStale: 'source changed',
       memory: 'Memory',
       truncatedNote: 'The file exceeds the row limit; only the first {rows} rows are loaded.',
       filter: 'Filter',
@@ -651,6 +703,13 @@ const MAX_UPLOAD_MB = 100
         layout: '1x1',
       },
       settingsView: { open: false, loading: false, data: null, draft: null, defaults: null, saving: false, error: null, saved: false },
+      workspace: {
+        open: false, tab: 'worktable', loading: false, error: null,
+        worktableId: null, columns: [], sources: [], name: '',
+        sourceId: '', sourceColumns: [], mapping: {},
+        left: '', right: '', leftKey: '', rightKey: '', how: 'inner', joinName: '', joinColumns: '',
+        leftColumns: [], rightColumns: [],
+      },
       status: null,
     })
 
@@ -2155,6 +2214,18 @@ const MAX_UPLOAD_MB = 100
       '.dc-settingslabel{width:150px;flex:none;font-size:12px;color:var(--dsw-alias-label-secondary,#6b7280);padding-top:6px}',
       '.dc-settingscontrol{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}',
       '.dc-settingscontrol .dc-input,.dc-settingscontrol .dc-select{max-width:240px}',
+      '.dc-workspace{border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.12));border-radius:10px;padding:12px;margin-bottom:12px;background:var(--dsw-alias-bg-layer-2,transparent)}',
+      '.dc-workspacehead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}',
+      '.dc-workspacebody{display:flex;flex-direction:column;gap:10px;margin-top:8px}',
+      '.dc-workspacesources{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}',
+      '.dc-workspacesource{display:flex;gap:4px;align-items:center;font-size:12px}',
+      '.dc-workspacesourcetext{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dc-workspaceappend{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));padding-top:8px}',
+      '.dc-workspacemapping{display:flex;flex-direction:column;gap:4px}',
+      '.dc-workspacemaprow{display:flex;gap:8px;align-items:center;font-size:12px}',
+      '.dc-workspacemaprow span{min-width:120px;overflow:hidden;text-overflow:ellipsis}',
+      '.dc-workspacejoin{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}',
+      '.dc-workspacejoin label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dsw-alias-label-secondary,#6b7280)}',
       '.dc-filters{display:flex;gap:6px;align-items:center;margin:2px 0 8px}',
       '.dc-filters .dc-input{flex:1}',
       '.dc-sqlhint{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;margin:-2px 0 8px}',
@@ -2478,6 +2549,259 @@ const MAX_UPLOAD_MB = 100
     /** Close the settings view. */
     function closeSettings() {
       store.set(state => ({ ...state, settingsView: { ...state.settingsView, open: false, saved: false, error: null } }))
+    }
+
+    /**
+     * Update one field of the workspace manager.
+     * @param {object} patch - workspace fields.
+     * @returns {void}
+     */
+    function setWorkspace(patch) {
+      store.set(state => ({ ...state, workspace: { ...state.workspace, ...patch } }))
+    }
+
+    /**
+     * Load the columns of one dataset for a mapping/join selector.
+     * @param {string} id - dataset id.
+     * @returns {Promise<string[]>} column names.
+     */
+    async function profileColumns(id) {
+      const body = await api(`/api/data-console/profile?id=${encodeURIComponent(id)}`)
+      return (body.profile?.columns ?? []).map(column => column.name)
+    }
+
+    /**
+     * Load one worktable into the manager.
+     * @param {string} id - worktable dataset id.
+     * @returns {Promise<void>}
+     */
+    async function loadWorktable(id) {
+      setWorkspace({ loading: true, error: null, worktableId: id })
+      try {
+        const body = await api(`/api/data-console/worktable?dataset=${encodeURIComponent(id)}`)
+        const source = store.get().datasets.find(entry => entry.id !== id)
+        let sourceColumns = []
+        if (source !== undefined) {
+          try { sourceColumns = await profileColumns(source.id) } catch { sourceColumns = [] }
+        }
+        const mapping = {}
+        for (const column of body.columns ?? []) {
+          mapping[column] = sourceColumns.includes(column) ? column : (sourceColumns[Object.keys(mapping).length] ?? '')
+        }
+        setWorkspace({
+          loading: false,
+          columns: body.columns ?? [],
+          sources: body.sources ?? [],
+          name: body.dataset?.name ?? '',
+          sourceId: source?.id ?? '',
+          sourceColumns,
+          mapping,
+        })
+      } catch (error) {
+        setWorkspace({ loading: false, error: error.message })
+      }
+    }
+
+    /**
+     * Open the worktable manager for the selected (or first) worktable.
+     * @returns {Promise<void>}
+     */
+    async function openWorktableManager() {
+      const state = store.get()
+      const selected = state.datasets.find(entry => entry.id === state.selectedId)
+      const target = selected?.origin?.worktable === true
+        ? selected
+        : state.datasets.find(entry => entry.origin?.worktable === true)
+      setWorkspace({ open: true, tab: 'worktable', error: null })
+      if (target === undefined) {
+        setWorkspace({ error: '还没有工作集；先从一个 Excel 选区追加一次。', worktableId: null })
+        return
+      }
+      await loadWorktable(target.id)
+    }
+
+    /**
+     * Save a worktable name.
+     * @returns {Promise<void>}
+     */
+    async function renameWorktable() {
+      const workspace = store.get().workspace
+      if (workspace.worktableId === null || workspace.name.trim() === '') return
+      try {
+        await api('/api/data-console/worktable', {
+          method: 'POST',
+          body: JSON.stringify({ dataset: workspace.worktableId, action: 'rename', name: workspace.name.trim(), sessionId: store.get().sessionId }),
+        })
+        await refreshMeta()
+        await loadWorktable(workspace.worktableId)
+      } catch (error) {
+        setWorkspace({ error: error.message })
+      }
+    }
+
+    /**
+     * Remove or reorder one worktable source.
+     * @param {string} action - remove-source or move-source.
+     * @param {object} extra - index/from/to fields.
+     * @returns {Promise<void>}
+     */
+    async function mutateWorktableSource(action, extra) {
+      const workspace = store.get().workspace
+      if (workspace.worktableId === null) return
+      try {
+        const body = await api('/api/data-console/worktable', {
+          method: 'POST',
+          body: JSON.stringify({
+            dataset: workspace.worktableId,
+            action,
+            ...extra,
+            sessionId: store.get().sessionId,
+          }),
+        })
+        await refreshMeta()
+        store.set(current => ({ ...current, selectedId: body.dataset.id }))
+        await loadWorktable(body.dataset.id)
+        await loadProfile(body.dataset.id)
+      } catch (error) {
+        setWorkspace({ error: error.message })
+      }
+    }
+
+    /**
+     * Select the dataset that will be mapped into the worktable.
+     * @param {string} id - source dataset id.
+     * @returns {Promise<void>}
+     */
+    async function selectWorktableSource(id) {
+      const workspace = store.get().workspace
+      let columns = []
+      try { columns = await profileColumns(id) } catch { columns = [] }
+      const mapping = {}
+      for (const column of workspace.columns) {
+        mapping[column] = columns.includes(column) ? column : (columns[Object.keys(mapping).length] ?? '')
+      }
+      setWorkspace({ sourceId: id, sourceColumns: columns, mapping })
+    }
+
+    /**
+     * Append the selected source dataset to the worktable using the mapping.
+     * @returns {Promise<void>}
+     */
+    async function appendMappedSource() {
+      const workspace = store.get().workspace
+      if (workspace.worktableId === null || workspace.sourceId === '') return
+      setWorkspace({ loading: true, error: null })
+      try {
+        const body = await api('/api/data-console/worktable', {
+          method: 'POST',
+          body: JSON.stringify({
+            dataset: workspace.worktableId,
+            action: 'append-mapped',
+            sourceId: workspace.sourceId,
+            mapping: workspace.mapping,
+            sessionId: store.get().sessionId,
+          }),
+        })
+        await refreshMeta()
+        store.set(current => ({ ...current, selectedId: body.dataset.id }))
+        await loadWorktable(body.dataset.id)
+        await loadProfile(body.dataset.id)
+      } catch (error) {
+        setWorkspace({ loading: false, error: error.message })
+      }
+    }
+
+    /**
+     * Refresh the selected dataset from its source file/ranges.
+     * @returns {Promise<void>}
+     */
+    async function refreshSelected() {
+      const state = store.get()
+      if (state.selectedId === null) return
+      try {
+        const body = await api('/api/data-console/refresh', {
+          method: 'POST',
+          body: JSON.stringify({ dataset: state.selectedId, sessionId: state.sessionId }),
+        })
+        await refreshMeta()
+        store.set(current => ({
+          ...current,
+          selectedId: body.dataset.id,
+          status: { key: 'refreshed' },
+        }))
+        await loadProfile(body.dataset.id)
+      } catch (error) {
+        store.set(current => ({ ...current, status: error.message }))
+      }
+    }
+
+    /**
+     * Open the join manager.
+     * @returns {Promise<void>}
+     */
+    async function openJoinManager() {
+      const state = store.get()
+      const candidates = state.datasets
+      const left = candidates[0]?.id ?? ''
+      const right = candidates[1]?.id ?? ''
+      setWorkspace({ open: true, tab: 'join', error: null, left, right, joinName: '', joinColumns: '' })
+      const [leftColumns, rightColumns] = await Promise.all([
+        left === '' ? [] : profileColumns(left).catch(() => []),
+        right === '' ? [] : profileColumns(right).catch(() => []),
+      ])
+      setWorkspace({
+        leftColumns,
+        rightColumns,
+        leftKey: leftColumns[0] ?? '',
+        rightKey: rightColumns[0] ?? '',
+        joinName: leftColumns[0] ? `${candidates[0]?.name ?? 'left'} ⋈ ${candidates[1]?.name ?? 'right'}` : '',
+      })
+    }
+
+    /**
+     * Change one side of the join and refresh its columns.
+     * @param {string} side - left or right.
+     * @param {string} id - dataset id.
+     * @returns {Promise<void>}
+     */
+    async function selectJoinSide(side, id) {
+      let columns = []
+      try { columns = await profileColumns(id) } catch { columns = [] }
+      if (side === 'left') setWorkspace({ left: id, leftColumns: columns, leftKey: columns[0] ?? '' })
+      else setWorkspace({ right: id, rightColumns: columns, rightKey: columns[0] ?? '' })
+    }
+
+    /**
+     * Create a joined dataset.
+     * @returns {Promise<void>}
+     */
+    async function createJoin() {
+      const workspace = store.get().workspace
+      if (workspace.left === '' || workspace.right === '' || workspace.leftKey === '' || workspace.rightKey === '') {
+        setWorkspace({ error: '请选择两个数据集和连接键。' })
+        return
+      }
+      setWorkspace({ loading: true, error: null })
+      try {
+        const body = await api('/api/data-console/join', {
+          method: 'POST',
+          body: JSON.stringify({
+            left: workspace.left,
+            right: workspace.right,
+            leftKey: workspace.leftKey,
+            rightKey: workspace.rightKey,
+            how: workspace.how,
+            name: workspace.joinName,
+            columns: workspace.joinColumns.split(',').map(column => column.trim()).filter(Boolean),
+            sessionId: store.get().sessionId,
+          }),
+        })
+        await refreshMeta()
+        store.set(current => ({ ...current, selectedId: body.dataset.id, workspace: { ...current.workspace, open: false, loading: false } }))
+        await loadProfile(body.dataset.id)
+      } catch (error) {
+        setWorkspace({ loading: false, error: error.message })
+      }
     }
 
     const PALETTE = ['#4d6bfe', '#e8618c', '#f2a03d', '#2bb3a3', '#8b5cf6', '#ef4444', '#0ea5e9', '#84cc16', '#f97316', '#14b8a6', '#a855f7', '#64748b']
@@ -4167,6 +4491,115 @@ const MAX_UPLOAD_MB = 100
      * @param {object} props - injected store hook, actions and translator.
      * @returns {object|null} the dialog.
      */
+    /**
+     * Worktable manager and dataset join dialog.
+     * @param {object} props - workspace state, datasets and callbacks.
+     * @returns {object} the modal.
+     */
+    function WorkspaceView(props) {
+      const { workspace, datasets, t } = props
+      const worktable = datasets.find(entry => entry.id === workspace.worktableId) ?? null
+      const option = (value, label) => h('option', { key: value, value }, label)
+      const head = h('div', { className: 'dc-workspacehead' },
+        h('div', null,
+          h('h3', { className: 'dc-settingstitle' }, t('workspace')),
+          h('div', { className: 'dc-hint' }, worktable?.name ?? '')),
+        h('div', { className: 'dc-toolbar' },
+          h('button', {
+            type: 'button',
+            className: 'dc-btn',
+            'data-active': workspace.tab === 'worktable' ? 'true' : 'false',
+            onClick: () => props.onTab('worktable'),
+          }, t('worktableManager')),
+          h('button', {
+            type: 'button',
+            className: 'dc-btn',
+            'data-active': workspace.tab === 'join' ? 'true' : 'false',
+            onClick: () => props.onTab('join'),
+          }, t('joinManager')),
+          h('button', { type: 'button', className: 'dc-btn', onClick: props.onClose }, t('close'))))
+      const sourceRows = workspace.sources.map((source, index) => h('div', { className: 'dc-workspacesource', key: index },
+        h('span', { className: 'dc-workspacesourcetext' },
+          `${index + 1}. ${source.range || source.path || 'source'} · ${source.rowCount ?? '?'} ${t('rows')}`),
+        h('button', { type: 'button', className: 'dc-btn', disabled: index === 0, onClick: () => props.onMove(index, index - 1) }, '↑'),
+        h('button', { type: 'button', className: 'dc-btn', disabled: index === workspace.sources.length - 1, onClick: () => props.onMove(index, index + 1) }, '↓'),
+        h('button', { type: 'button', className: 'dc-btn', disabled: workspace.sources.length <= 1, onClick: () => props.onRemove(index) }, t('workspaceRemove'))))
+      const mappingRows = workspace.sourceColumns.length > 0
+        ? h('div', { className: 'dc-workspacemapping' },
+          h('div', { className: 'dc-hint' }, t('workspaceMapping')),
+          workspace.columns.map(column => h('label', { className: 'dc-workspacemaprow', key: column },
+            h('span', null, column),
+            h('select', {
+              className: 'dc-select',
+              value: workspace.mapping[column] ?? '',
+              onChange: event => props.onMapping(column, event.target.value),
+            },
+            option('', '—'),
+            workspace.sourceColumns.map(sourceColumn => option(sourceColumn, sourceColumn))))))
+        : null
+      const appendBlock = h('div', { className: 'dc-workspaceappend' },
+        h('div', { className: 'dc-sidelabel' }, t('workspaceAddSource')),
+        h('select', {
+          className: 'dc-select',
+          value: workspace.sourceId,
+          onChange: event => props.onSource(event.target.value),
+        },
+        option('', t('selectDataset')),
+        datasets.filter(entry => entry.id !== workspace.worktableId).map(entry => option(entry.id, entry.name))),
+        mappingRows,
+        (() => {
+          const source = datasets.find(entry => entry.id === workspace.sourceId)
+          return source ? h('div', { className: 'dc-hint' }, t('workspacePreview', { rows: (worktable?.rows ?? 0) + source.rows })) : null
+        })(),
+        h('button', {
+          type: 'button',
+          className: 'dc-btn primary',
+          disabled: workspace.sourceId === '' || workspace.loading,
+          onClick: props.onAppend,
+        }, t('workspaceAppend')))
+      const worktablePanel = worktable === null
+        ? h('div', { className: 'dc-empty' }, t('workspaceNoWorktable'))
+        : h('div', { className: 'dc-workspacebody' },
+          h('div', { className: 'dc-toolbar' },
+            h('label', { className: 'dc-hint' }, t('workspaceName')),
+            h('input', {
+              className: 'dc-input',
+              value: workspace.name,
+              onChange: event => props.onName(event.target.value),
+            }),
+            h('button', { type: 'button', className: 'dc-btn', onClick: props.onRename }, t('save'))),
+          h('div', { className: 'dc-sidelabel' }, t('workspaceSources')),
+          h('div', { className: 'dc-workspacesources' }, sourceRows),
+          appendBlock)
+      const joinPanel = h('div', { className: 'dc-workspacebody' },
+        h('div', { className: 'dc-workspacejoin' },
+          h('label', null, t('joinLeft'),
+            h('select', { className: 'dc-select', value: workspace.left, onChange: event => props.onSide('left', event.target.value) },
+            option('', t('selectDataset')), datasets.map(entry => option(entry.id, entry.name)))),
+          h('label', null, t('joinLeftKey'),
+            h('select', { className: 'dc-select', value: workspace.leftKey, onChange: event => props.onLeftKey(event.target.value) },
+            option('', '—'), workspace.leftColumns.map(column => option(column, column)))),
+          h('label', null, t('joinRight'),
+            h('select', { className: 'dc-select', value: workspace.right, onChange: event => props.onSide('right', event.target.value) },
+            option('', t('selectDataset')), datasets.map(entry => option(entry.id, entry.name)))),
+          h('label', null, t('joinRightKey'),
+            h('select', { className: 'dc-select', value: workspace.rightKey, onChange: event => props.onRightKey(event.target.value) },
+            option('', '—'), workspace.rightColumns.map(column => option(column, column)))),
+          h('label', null, t('joinHow'),
+            h('select', { className: 'dc-select', value: workspace.how, onChange: event => props.onHow(event.target.value) },
+            option('inner', t('joinInner')), option('left', t('joinLeftJoin')), option('outer', t('joinOuter')))),
+          h('label', null, t('workspaceName'),
+            h('input', { className: 'dc-input', value: workspace.joinName, onChange: event => props.onJoinName(event.target.value) })),
+          h('label', null, t('joinColumns'),
+            h('input', { className: 'dc-input', value: workspace.joinColumns, placeholder: 'a,b_left', onChange: event => props.onJoinColumns(event.target.value) }))),
+        h('button', { type: 'button', className: 'dc-btn primary', disabled: workspace.loading, onClick: props.onCreateJoin }, t('joinCreate')))
+      return h('div', { className: 'dc-workspace' },
+        head,
+        workspace.error !== null ? h('div', { className: 'dc-err' }, workspace.error) : null,
+        workspace.loading ? h('div', { className: 'dc-note' }, t('busy')) : null,
+        workspace.tab === 'worktable' ? worktablePanel : joinPanel)
+    }
+
     function Panel(props) {
       const state = props.useStore()
       const { t } = props
@@ -4469,6 +4902,9 @@ const MAX_UPLOAD_MB = 100
             'aria-label': sidebar ? t('float') : t('sidebar'),
             onClick: toggleMode,
           }, sidebar ? t('floatShort') : t('sidebarShort')),
+          h('button', { type: 'button', className: 'dc-btn', title: t('worktableManager'), onClick: () => { void openWorktableManager() } }, t('worktable')),
+          h('button', { type: 'button', className: 'dc-btn', title: t('joinManager'), onClick: () => { void openJoinManager() } }, t('joinManager')),
+          h('button', { type: 'button', className: 'dc-btn', title: t('refreshSource'), onClick: () => { void refreshSelected() } }, t('refreshSource')),
           h('button', { type: 'button', className: 'dc-btn', title: t('settings'), 'aria-label': t('settings'), onClick: () => { void openSettings() } }, '⚙'),
           h('button', { type: 'button', className: 'dc-btn', onClick: () => { void refreshMeta() } }, t('refresh')),
           h('button', { type: 'button', className: 'dc-btn', onClick: props.close, 'aria-label': t('close') }, '✕')),
@@ -4498,7 +4934,8 @@ const MAX_UPLOAD_MB = 100
                         entry.origin?.kind === 'selection'
                           ? ` · ${entry.origin.worktable ? t('worktable') : t('selection')}`
                             + (entry.origin.sources?.length > 1 ? ` · ${t('selectionSources', { count: entry.origin.sources.length })}` : '')
-                          : '')),
+                            + (entry.origin.stale ? ` · ${t('sourceStale')}` : '')
+                          : entry.origin?.kind === 'join' ? ` · ${t('joinManager')}` : '')),
                     ),
                     h('button', {
                       type: 'button',
@@ -4589,8 +5026,33 @@ const MAX_UPLOAD_MB = 100
                 h('button', { type: 'button', className: 'dc-btn', title: t('pickFolder'), onClick: pickFolder }, '📁'),
                 state.dropBusy ? h('span', { className: 'dc-hint' }, t('importing')) : null)
               : null,
-            state.settingsView.open
-              ? h(SettingsView, {
+            state.workspace.open
+              ? h(WorkspaceView, {
+                workspace: state.workspace,
+                datasets: state.datasets,
+                t,
+                onTab: tab => setWorkspace({ tab, error: null }),
+                onClose: () => setWorkspace({ open: false, error: null }),
+                onName: name => setWorkspace({ name }),
+                onRename: () => { void renameWorktable() },
+                onRemove: index => { void mutateWorktableSource('remove-source', { index }) },
+                onMove: (from, to) => { void mutateWorktableSource('move-source', { from, to }) },
+                onSource: id => { void selectWorktableSource(id) },
+                onMapping: (column, source) => {
+                  const mapping = { ...store.get().workspace.mapping, [column]: source }
+                  setWorkspace({ mapping })
+                },
+                onAppend: () => { void appendMappedSource() },
+                onSide: (side, id) => { void selectJoinSide(side, id) },
+                onLeftKey: leftKey => setWorkspace({ leftKey }),
+                onRightKey: rightKey => setWorkspace({ rightKey }),
+                onHow: how => setWorkspace({ how }),
+                onJoinName: joinName => setWorkspace({ joinName }),
+                onJoinColumns: joinColumns => setWorkspace({ joinColumns }),
+                onCreateJoin: () => { void createJoin() },
+              })
+              : state.settingsView.open
+                ? h(SettingsView, {
                 view: state.settingsView,
                 t,
                 onChange: setSettingsDraft,

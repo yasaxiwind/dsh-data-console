@@ -10,12 +10,14 @@ A local data console inside [DeepSeek Harness](https://github.com/deepseek-ai): 
 
 Everything is read on your machine. No dataset is uploaded anywhere.
 
-The companion **`dsh-excel-limited-editor`** XLSX editor can send a continuous cell range into this console as
-a dataset, either separately or appended to a worktable. See
-[docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md) for the API, metadata and
-schema rules.
+The companion **`dsh-excel-limited-editor`** XLSX editor can send one or more
+cell blocks into this console as separate datasets or as sources of a worktable.
+The console can manage those sources, map columns, join datasets and refresh a
+selection from the workbook. See [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)
+for the API, metadata and schema rules.
 
-Current release: **1.1.0**.
+Current release: **1.2.0** prepared in this checkout (not yet published); the
+latest published npm/GitHub release is **1.1.0**.
 
 ![Data console: a dataset list, column profile cards, a sortable table and a bar chart](docs/preview.svg)
 
@@ -65,7 +67,24 @@ the bundled Python runtime.
   - **Move and dock** — drag the header to move the window; releasing near the right edge (or clicking **侧栏**) docks it as a right sidebar that shrinks the conversation instead of covering it. Drag the sidebar's left edge to resize (280–560 px), drag its header left to undock, double-click the header to toggle. Mode, position and width are remembered in `localStorage`. In the desktop app the sidebar starts below the window title bar (read from `--dsh-windows-titlebar-height`), so its buttons stay clear of the native minimize/maximize/close controls; floating panels are clamped below that strip too.
   - **Open** by absolute/relative path, or with the OS dialogs: **选择文件夹** picks a folder and lists its data files in the sidebar, **选择文件** opens one, and dropping a file onto the panel imports it (the panel takes over the drop and clears DSH's attachment overlay, so the composer does not attach it). The same path and sheet reuse one open dataset.
   - **Imported copies** — dropped or selected files are copied to `$DSH_HOME/data-console/cache/<content-hash>/` so the Python sidecar gets a real path; identical bytes reuse the copy and the same open dataset. Copies older than 7 days are pruned at startup; uploads are capped at 100 MB (use the path field for larger files).
-  - **Excel selection import** — the companion XLSX editor can send a continuous range through `POST /api/data-console/selection`. The default handling is set by **Excel multi-selection handling** in settings (`separate` or `append`); the send panel can override it for one send. Append creates a worktable, requires identical column names/order, and returns `409 SCHEMA_MISMATCH` instead of silently shifting columns. Snapshots live under `$DSH_HOME/data-console/selections/`, survive a restart, and are deleted when the dataset is closed.
+  - **Excel selection import** — the companion XLSX editor can send one or more
+  blocks through `POST /api/data-console/selection`. The default handling is set
+  by **Excel multi-selection handling** in settings (`separate` or `append`);
+  the send panel can override it for one send. Separate mode creates one dataset
+  per block; append mode concatenates blocks after an exact column check.
+  Snapshots live under `$DSH_HOME/data-console/selections/`, survive a restart,
+  and are deleted when the dataset is closed.
+- **Worktable manager** — list sources with row counts, rename the worktable,
+  move sources up/down, remove a source, and append another open dataset with a
+  per-column mapping and a row-count estimate. CSV/XLSX export uses the normal
+  export route.
+- **Dataset join** — choose two open datasets, their keys, inner/left/outer
+  join and an optional subset of result columns; the result is a derived dataset
+  that keeps both sources in its `origin`.
+- **Refresh source** — selection and worktable snapshots record the A1 range and
+  header flag, so the selected dataset can be re-read from the workbook. The
+  dataset list marks a source as changed when the file is newer than the
+  snapshot. Ordinary file datasets are reopened from disk.
   - **Profile** — rows, columns, dtype, missing values, unique counts, ranges/top values, and the in-memory footprint. Files larger than the row limit say so.
   - **Table** — 50 rows per page; click a header to sort ascending, again descending, again to clear.
   - **SQL** — query the loaded table as `data` in an in-memory SQLite database; every other open dataset is available by its id (`ds2`, `ds3`, …) so tables can be joined; results are paged in the panel.
@@ -125,8 +144,8 @@ Tool output is bounded on purpose: the model gets a compact summary, not a full 
 
 ## Tests
 
-- `npm test` — JavaScript syntax checks and the Python sidecar suite (20 protocol tests: open/profile/preview/filter/query/multi-table/read-only/charts/export/truncation/GB18030/reopen/stock/selection, scientific figures and reproduction bundles).
-- `npm run test:routes` — exercises `open`/dedupe/`meta`/`preview`/filter/`query`/`settings`/selection import/append/schema mismatch/snapshot cleanup/`close` against a running Host (18 assertions in the current suite); skips cleanly when the Host is unreachable or no browser-session credentials exist. Set `DSH_WEB_URL` to target another port. Close other GUI tabs of the same Host first: DSH keeps one browser session per authority, and a live tab can invalidate a minted cookie mid-run.
+- `npm test` — JavaScript syntax checks and the Python sidecar suite (21 protocol tests: open/profile/preview/filter/query/multi-table/read-only/charts/export/truncation/GB18030/reopen/stock/selection/range/table/join, scientific figures and reproduction bundles).
+- `npm run test:routes` — exercises `open`/dedupe/`meta`/`preview`/filter/`query`/`settings`/selection import/append/schema mismatch/multi-block/worktable manager/join/snapshot cleanup/`close` against a running Host (24 assertions in the current suite); skips cleanly when the Host is unreachable or no browser-session credentials exist. Set `DSH_WEB_URL` to target another port. Close other GUI tabs of the same Host first: DSH keeps one browser session per authority, and a live tab can invalidate a minted cookie mid-run.
 - `npm run verify:package` — checks the publishable manifest, locales, detail documents, icon, exports and file list.
 - `npm run market:build` — regenerates `market/index.json` (format-1 plugin market index).
 

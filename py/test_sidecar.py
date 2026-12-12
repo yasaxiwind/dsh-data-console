@@ -356,6 +356,30 @@ class SidecarTests(unittest.TestCase):
         self.assertEqual(xlsx_result["rows"], 2)
         self.assertEqual(len(pd.read_excel(xlsx_path)), 2)
 
+    def test_range_and_join_ops(self):
+        quote = self.open("quote.xlsx")["dataset"]["id"]
+        ranged = self.side.ok("range", path=str(self.dir / "quote.xlsx"), sheet="Sheet1", a1="A1:C4", header=True)
+        self.assertEqual(len(ranged["rows"]), 3)
+        self.assertEqual(ranged["rows"][0][0], "甲")
+
+        left = pd.DataFrame({"key": ["a", "b"], "left": [1, 2]})
+        right = pd.DataFrame({"key": ["a", "c"], "right": [3, 4]})
+        left_path = self.dir / "join-left.csv"
+        right_path = self.dir / "join-right.csv"
+        left.to_csv(left_path, index=False)
+        right.to_csv(right_path, index=False)
+        left_id = self.open("join-left.csv")["dataset"]["id"]
+        right_id = self.open("join-right.csv")["dataset"]["id"]
+        target = self.dir / "joined.json"
+        joined = self.side.ok("join", left=left_id, right=right_id, leftKey="key", rightKey="key",
+                              how="left", path=str(target), columns=["key", "left"])
+        self.assertEqual(joined["rows"], 2)
+        self.assertEqual(joined["columns"], ["key", "left"])
+        self.assertTrue(target.exists())
+        table = self.side.ok("table", dataset=quote, limit=10)
+        self.assertEqual(table["columns"][0], "供应商")
+        self.assertEqual(len(table["rows"]), 3)
+
     def test_max_rows_truncates(self):
         opened = self.open("big.csv", maxRows=100)
         self.assertEqual(opened["dataset"]["rows"], 100)

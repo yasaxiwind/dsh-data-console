@@ -18,6 +18,7 @@ Ops:
 from __future__ import annotations
 
 import csv
+import datetime as _datetime
 import importlib.util
 import json
 import math
@@ -52,6 +53,31 @@ class Dataset:
 
 DATASETS: dict[str, Dataset] = {}
 COUNTER = 0
+
+
+def column_index(name: str) -> int:
+    """Convert an Excel column name (A, Z, AA) to a 1-based index."""
+    index = 0
+    for char in name.upper():
+        if char < "A" or char > "Z":
+            raise ValueError("bad column name")
+        index = index * 26 + (ord(char) - 64)
+    return index
+
+
+def _json_cell(value):
+    """Convert one openpyxl cell value to JSON-safe data."""
+    if value is None:
+        return None
+    if isinstance(value, (_datetime.datetime, _datetime.date, _datetime.time)):
+        return value.isoformat()
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return None if isinstance(value, float) and (math.isnan(value) or math.isinf(value)) else value
+    if isinstance(value, str):
+        return value[:2000]
+    return str(value)[:2000]
 
 
 def to_py(value):
@@ -2184,6 +2210,93 @@ def handle(request: dict) -> dict:
         ids = request.get("datasets")
         ids = [ds_id for ds_id in ids if isinstance(ds_id, str)] if isinstance(ids, list) else None
         return export_of(dataset, request.get("format") or "csv", request.get("sql"), path, ids)
+    if op == "range":
+        path = request.get("path")
+        sheet = request.get("sheet")
+        a1 = request.get("a1")
+        if not isinstance(path, str) or not path:
+            raise ValueError("path is required")
+        if not isinstance(a1, str) or not a1:
+            raise ValueError("a1 is required")
+        match = re.fullmatch(r"\$?([A-Za-z]+)\$?([0-9]+):\$?([A-Za-z]+)\$?([0-9]+)", a1.strip())
+        if match is None:
+            raise ValueError("a1 must look like A2:D5")
+        try:
+            from openpyxl import load_workbook
+        except ImportError as error:
+            raise ValueError("openpyxl is required to refresh a range") from error
+        workbook = load_workbook(path, read_only=True, data_only=True)
+        try:
+            worksheet = workbook[sheet] if isinstance(sheet, str) and sheet in workbook.sheetnames else workbook.worksheets[0]
+            first_col = column_index(match.group(1))
+            first_row = int(match.group(2))
+            last_col = column_index(match.group(3))
+            last_row = int(match.group(4))
+            rows = []
+            for row in worksheet.iter_rows(min_row=first_row, max_row=last_row, min_col=first_col, max_col=last_col, values_only=True):
+                rows.append([_json_cell(value) for value in row])
+        finally:
+            workbook.close()
+        if request.get("header") is True and rows:
+            rows = rows[1:]
+        return {"rows": rows, "truncated": len(rows) > 200_000}
+    if op == "table":
+        dataset = DATASETS.get(request.get("dataset"))
+        if dataset is None:
+            raise KeyError("unknown dataset")
+        limit = max(1, min(int(request.get("limit", 200_000)), 200_000))
+        frame = dataset.frame.head(limit)
+        rows = [[to_py(value) for value in row] for row in frame.itertuples(index=False, name=None)]
+        return {
+            "columns": [str(column) for column in frame.columns],
+            "rows": rows,
+            "total": int(len(dataset.frame)),
+            "truncated": len(dataset.frame) > limit,
+        }
+    if op == "join":
+        left = DATASETS.get(request.get("left"))
+        right = DATASETS.get(request.get("right"))
+        if left is None or right is None:
+            raise KeyError("unknown dataset")
+        left_key = request.get("leftKey")
+        right_key = request.get("rightKey")
+        how = request.get("how") or "inner"
+        if not isinstance(left_key, str) or not left_key or not isinstance(right_key, str) or not right_key:
+            raise ValueError("leftKey and rightKey are required")
+        if how not in ("inner", "left", "outer"):
+            raise ValueError("how must be inner, left or outer")
+        path = request.get("path")
+        if not isinstance(path, str) or not path:
+            raise ValueError("path is required")
+        try:
+            merged = left.frame.merge(
+                right.frame,
+                left_on=left_key,
+                right_on=right_key,
+                how=how,
+                suffixes=("_left", "_right"),
+            )
+        except (KeyError, ValueError) as error:
+            raise ValueError(f"join error: {error}") from error
+        keep = request.get("columns")
+        if isinstance(keep, list) and keep:
+            keep = [str(column) for column in keep]
+            missing = [column for column in keep if column not in merged.columns]
+            if missing:
+                raise ValueError(f"join result has no columns: {', '.join(missing)}")
+            merged = merged[keep]
+        truncated = len(merged) > 200_000
+        if truncated:
+            merged = merged.iloc[:200_000].copy()
+        merged.to_json(path, orient="records", force_ascii=False)
+        return {
+            "columns": [str(column) for column in merged.columns],
+            "rows": int(len(merged)),
+            "truncated": truncated,
+            "leftKey": left_key,
+            "rightKey": right_key,
+            "how": how,
+        }
     if op == "close":
         ds_id = request.get("dataset")
         dataset = DATASETS.pop(ds_id, None)

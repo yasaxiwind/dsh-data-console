@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.2.0 — 2026-12-12
+
+### Added
+
+- **Multi-range Excel selection import** (roadmap v0.2): the selection route
+  accepts a `blocks` array. In `separate` mode each contiguous block becomes
+  its own dataset; in `append` mode blocks are concatenated after an exact
+  column check. The legacy single `range`/`columns`/`rows` payload still works.
+- **Worktable management** (roadmap v0.3): the worktable manager lists sources
+  with row counts, supports rename, move up/down, remove, and mapped append
+  from another open dataset. Column mapping is selected per target column; a
+  row estimate is shown before appending. Existing export routes cover CSV and
+  XLSX.
+- **Dataset join** (roadmap v0.4): `POST /api/data-console/join` performs an
+  inner, left or outer pandas merge on chosen keys and creates a derived
+  dataset with `origin.kind = "join"` and both source descriptors. The join
+  dialog can keep a comma-separated subset of result columns.
+- **Source refresh** (roadmap v0.5): selection and worktable datasets now record
+  the source A1 range and header flag. `POST /api/data-console/refresh`
+  re-reads those ranges from the workbook (cached formula values) and replaces
+  the dataset; ordinary file datasets are reopened from disk. Dataset cards
+  mark a source as changed when the file mtime is newer than the snapshot.
+- Worktable names and all derived datasets persist through the existing
+  `datasets.json` restore path; renaming a worktable is the named-view label.
+- Source row counts are stored per worktable source, enabling safe source
+  removal and reordering. Selection limits stay at 50,000 rows, 200 columns and
+  200,000 cells; joins and refreshes cap at 200,000 rows.
+- New sidecar operations `table`, `range` and `join`; new routes
+  `GET/POST /api/data-console/worktable`, `POST /api/data-console/join` and
+  `POST /api/data-console/refresh`.
+
+### Changed
+
+- `publicDataset()` now adds `origin.stale` when a recorded source file is newer
+  than the snapshot; the dataset list shows “来源已更新”.
+- Worktable snapshots retain per-source `rowCount`, `a1` and `header` metadata.
+- Route smoke coverage grew from 14 to 24 assertions; the Python sidecar suite
+  from 20 to 21 tests (range, table, join, column subset).
+
+### Limitations
+
+- Worktables created before 1.2.0 have no per-source row counts and cannot be
+  edited by the new source manager; re-send the selection to create a
+  manageable worktable.
+- Refresh needs the recorded A1 range and header flag. Older selection
+  snapshots, mapped appends and joined datasets cannot be refreshed from a
+  single source.
+- Formula refresh reads Excel's cached value, not a live recalculation; the
+  editor still warns to recalculate and save after changing inputs.
+
 ## 1.1.0 — 2026-12-12
 
 ### Added

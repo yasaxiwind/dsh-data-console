@@ -204,6 +204,54 @@ try {
   const malformedBody = await malformed.json()
   check('selection rejects malformed rows', malformed.status === 400
     && malformedBody.error?.code === 'INVALID_SELECTION', `${malformed.status} ${malformedBody.error?.code}`)
+
+  const multi = await call('POST', '/api/data-console/selection', {
+    sessionId: 'smoke-selection',
+    mode: 'separate',
+    name: 'smoke multi',
+    blocks: [
+      { columns: ['a', 'b'], rows: [[1, 'x'], [2, 'y']], source: { path: temp, sheet: 'Data', range: 'A1:B2', a1: 'A1:B2', header: true } },
+      { columns: ['a', 'b'], rows: [[3, 'z'], [4, 'w']], source: { path: temp, sheet: 'Data', range: 'D1:E2', a1: 'D1:E2', header: true } },
+    ],
+  })
+  selectionIds.push(...multi.datasets.map(dataset => dataset.id))
+  check('multi-block separate creates one dataset per block', multi.datasets.length === 2
+    && multi.datasets[0].rows === 2 && multi.datasets[1].rows === 2, `${multi.datasets.length} datasets`)
+
+  const renamed = await call('POST', '/api/data-console/worktable', {
+    dataset: appendTwo.dataset.id, action: 'rename', name: 'smoke worktable renamed', sessionId: 'smoke-selection',
+  })
+  check('worktable rename', renamed.dataset.name === 'smoke worktable renamed')
+  const moved = await call('POST', '/api/data-console/worktable', {
+    dataset: renamed.dataset.id, action: 'move-source', from: 0, to: 1, sessionId: 'smoke-selection',
+  })
+  check('worktable source move', moved.dataset.origin.sources[1].range === 'A1:B2')
+  const mapped = await call('POST', '/api/data-console/worktable', {
+    dataset: moved.dataset.id, action: 'append-mapped', sourceId: selection.dataset.id,
+    mapping: { a: 'a', b: 'b' }, sessionId: 'smoke-selection',
+  })
+  check('worktable mapped append', mapped.dataset.rows === 4 && mapped.dataset.origin.sources.length === 3,
+    `${mapped.dataset.rows} rows`)
+  const removedSource = await call('POST', '/api/data-console/worktable', {
+    dataset: mapped.dataset.id, action: 'remove-source', index: 0, sessionId: 'smoke-selection',
+  })
+  check('worktable source remove', removedSource.dataset.rows === 3
+    && removedSource.dataset.origin.sources.length === 2, `${removedSource.dataset.rows} rows`)
+  selectionIds.push(removedSource.dataset.id)
+
+  const joined = await call('POST', '/api/data-console/join', {
+    left: multi.datasets[0].id,
+    right: multi.datasets[1].id,
+    leftKey: 'a',
+    rightKey: 'a',
+    how: 'left',
+    name: 'smoke join',
+    sessionId: 'smoke-selection',
+  })
+  selectionIds.push(joined.dataset.id)
+  check('join creates a dataset', joined.dataset.rows === 2 && joined.dataset.origin?.kind === 'join',
+    `${joined.dataset.rows} rows`)
+
   for (const id of selectionIds) {
     await call('POST', '/api/data-console/close', { dataset: id, sessionId: 'smoke-selection' }).catch(() => {})
   }

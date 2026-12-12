@@ -10,9 +10,9 @@
 
 数据只在本机读取，不会上传到任何地方。
 
-配套的 **`dsh-excel-limited-editor`** XLSX 编辑器可以把一块连续选区发送到数据工作台，作为独立数据集，或纵向追加到一个工作集。接口、元数据和列规则见 [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)。
+配套的 **`dsh-excel-limited-editor`** XLSX 编辑器可以把一块或多块选区发送到数据工作台，作为独立数据集或工作集来源。数据台可以管理来源、映射列、连接数据集，并从工作簿刷新选区。接口、元数据和列规则见 [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)。
 
-当前版本：**1.1.0**。
+当前版本：**1.2.0** 已在本目录准备（尚未发布）；npm/GitHub 上最新已发布版本为 **1.1.0**。
 
 ![数据工作台：数据集列表、列画像、可排序表格和柱状图](docs/preview.svg)
 
@@ -56,7 +56,10 @@ dsh plugin --profile <profile> add ./dsh-data-console-1.1.0.tgz
   - **移动与停靠** — 拖动标题栏移动窗口；靠近右侧释放，或点击 **侧栏**，会停靠为右侧栏并压缩对话区域。拖动侧栏左边缘可调整宽度（280–560 px），向左拖标题栏可取消停靠，双击标题栏可切换。模式、位置和宽度保存在 `localStorage`。桌面端会读取 `--dsh-windows-titlebar-height`，让侧栏按钮避开原生最小化/最大化/关闭按钮；浮窗也会被限制在该区域下方。
   - **打开数据** — 支持绝对/相对路径，也可以通过系统对话框选择文件夹或单个文件；把文件拖进面板也可以导入（面板会接管拖放并清除 DSH 的附件提示，不会把文件附加到对话）。相同路径和 sheet 会复用同一个数据集。
   - **导入副本** — 拖入或选择的文件会复制到 `$DSH_HOME/data-console/cache/<content-hash>/`，让 Python sidecar 拿到真实路径；相同内容复用副本和数据集。超过 7 天的副本在启动时清理；上传限制 100 MB，更大的文件请使用路径输入框。
-  - **Excel 选区导入** — 配套 XLSX 编辑器通过 `POST /api/data-console/selection` 发送连续选区。设置中的 **Excel 多选区处理方式** 决定默认行为（`separate` 或 `append`），发送面板可以对单次发送临时覆盖。追加会创建工作集，要求列名和顺序完全一致；不一致返回 `409 SCHEMA_MISMATCH`，不会静默错位。快照保存在 `$DSH_HOME/data-console/selections/`，重启后可恢复，关闭数据集时删除。
+  - **Excel 选区导入** — 配套 XLSX 编辑器通过 `POST /api/data-console/selection` 发送一块或多块选区。设置中的 **Excel 多选区处理方式** 决定默认行为（`separate` 或 `append`），发送面板可以对单次发送临时覆盖。独立模式每个连续块成为独立数据集；追加模式在列检查后按顺序拼接。快照保存在 `$DSH_HOME/data-console/selections/`，重启后可恢复，关闭数据集时删除。
+- **工作集管理** — 来源列表显示行数，可重命名工作集、上移/下移/移除来源，并把另一个已打开数据集按列映射追加进来；追加前显示预计行数。CSV/XLSX 导出沿用现有导出接口。
+- **数据集连接** — 选择两个已打开数据集、连接键、内/左/外连接和可选的保留列；结果成为派生数据集，`origin` 保留两侧来源。
+- **刷新来源** — 选区/工作集快照记录 A1 范围和表头标记，可重新从工作簿读取；源文件比快照新时数据集列表显示“来源已更新”。普通文件数据集从磁盘重新打开。
   - **列画像** — 行数、列数、类型、缺失值、唯一值、范围/高频值，以及内存占用。超过行数上限的文件会明确提示。
   - **表格** — 每页 50 行；点击表头升序，再点降序，再点清除排序。
   - **SQL** — 已加载的表在内存 SQLite 中名为 `data`；其他打开的数据集按 id（`ds2`、`ds3`…）可用，因此可以 JOIN。结果在面板内分页。
@@ -116,8 +119,8 @@ dsh plugin --profile <profile> add ./dsh-data-console-1.1.0.tgz
 
 ## 测试
 
-- `npm test` — JavaScript 语法检查和 Python sidecar 测试（20 个协议测试：打开/画像/预览/筛选/查询/多表/只读/图表/导出/截断/GB18030/重开/股价/选区、科研绘图和复现包）。
-- `npm run test:routes` — 对运行中的 Host 测试 `open`/去重/`meta`/`preview`/筛选/`query`/`settings`/选区导入/追加/列不匹配/快照清理/`close`（当前 18 条断言）；Host 不可达或没有浏览器会话凭据时会跳过。可用 `DSH_WEB_URL` 指定其他端口。运行前先关闭同一 Host 的其他 GUI 标签页：DSH 每个 authority 只保留一个浏览器会话，活跃标签页可能让新签发的 cookie 失效。
+- `npm test` — JavaScript 语法检查和 Python sidecar 测试（21 个协议测试：打开/画像/预览/筛选/查询/多表/只读/图表/导出/截断/GB18030/重开/股价/选区/范围/表格/连接、科研绘图和复现包）。
+- `npm run test:routes` — 对运行中的 Host 测试 `open`/去重/`meta`/`preview`/筛选/`query`/`settings`/选区导入/追加/列不匹配/多块/工作集管理/连接/快照清理/`close`（当前 24 条断言）；Host 不可达或没有浏览器会话凭据时会跳过。可用 `DSH_WEB_URL` 指定其他端口。运行前先关闭同一 Host 的其他 GUI 标签页：DSH 每个 authority 只保留一个浏览器会话，活跃标签页可能让新签发的 cookie 失效。
 - `npm run verify:package` — 检查发布清单、locale、详情文档、图标、exports 和文件列表。
 - `npm run market:build` — 重新生成 `market/index.json`（format-1 插件市场索引）。
 
