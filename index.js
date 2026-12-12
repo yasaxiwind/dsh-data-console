@@ -784,6 +784,9 @@ export function apply(ctx, config) {
           throw selectionFailure('SCHEMA_MISMATCH', `the worktable could not be read: ${error instanceof Error ? error.message : String(error)}`)
         }
         if (!Array.isArray(existing)) throw selectionFailure('SCHEMA_MISMATCH', 'the worktable file is not a selection snapshot')
+        if (existing.length + rows.length > 200_000) {
+          throw selectionFailure('WORKTABLE_LIMIT', 'a worktable is limited to 200,000 rows')
+        }
         allRows = existing.concat(rows)
         sources = Array.isArray(target.origin?.sources) ? [...target.origin.sources, ...sources] : sources
         name = target.name || '工作集'
@@ -1188,6 +1191,9 @@ export function apply(ctx, config) {
         modified: false,
         rowCount: mappedRows.length,
         mappedFrom: sourceRecord.name,
+      }
+      if (state.segments.flat().length + mappedRows.length > 200_000) {
+        throw selectionFailure('WORKTABLE_LIMIT', 'a worktable is limited to 200,000 rows')
       }
       return await replaceWorktable(record, {
         columns: state.columns,
@@ -1785,7 +1791,7 @@ export function apply(ctx, config) {
             : code === 'UNKNOWN_DATASET' ? 404
               : code === 'INVALID_SELECTION' || code === 'SELECTION_LIMIT' || code === 'INVALID_WORKTABLE'
                 || code === 'LEGACY_WORKTABLE' || code === 'NOT_WORKTABLE' || code === 'INVALID_JOIN'
-                || code === 'REFRESH_UNAVAILABLE' ? 400
+                || code === 'REFRESH_UNAVAILABLE' || code === 'WORKTABLE_LIMIT' ? 400
                 : /not found|unknown dataset|required|unsupported|limit is/.test(message) ? 400 : 500
         return json(status, { ok: false, error: { code: String(code), message } })
       }
