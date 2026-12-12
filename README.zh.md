@@ -12,7 +12,7 @@
 
 配套的 **`dsh-excel-limited-editor`** XLSX 编辑器可以把一块或多块选区发送到数据工作台，作为独立数据集或工作集来源。数据台可以管理来源、映射列、连接数据集，并从工作簿刷新选区。接口、元数据和列规则见 [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)。
 
-当前版本：**1.2.0** 已在本目录准备（尚未发布）；npm/GitHub 上最新已发布版本为 **1.1.0**。
+当前版本：**1.1.1**。
 
 ![数据工作台：数据集列表、列画像、可排序表格和柱状图](docs/preview.svg)
 
@@ -41,7 +41,7 @@ dsh plugin --profile <profile> add dsh-data-console
 ### 从 tarball 安装
 
 ```sh
-dsh plugin --profile <profile> add ./dsh-data-console-1.2.0.tgz
+dsh plugin --profile <profile> add ./dsh-data-console-1.1.1.tgz
 ```
 
 ### 从本目录安装（开发）
@@ -134,9 +134,9 @@ npm、GitHub、插件市场和目录的步骤见 [RELEASE.md](RELEASE.md)。变�
 
 - **npm** — 公共 registry 上的 `dsh-data-console`（中文网络会自动走 npmmirror 镜像），用上面的命令安装。
 - **DSH 插件市场索引** — [`market/index.json`](market/index.json) 是 format-1 索引。可托管在任意 https 地址（raw GitHub、jsDelivr 或 GitHub Pages），然后在 **插件 → 发现 → Index sources** 添加：
-  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.1.0/market/index.json`。
+  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.1.1/market/index.json`。
 - **awesome-dsh-plugin 目录** — [dsh-market](https://dshmarket.com) 和 [awesome-dsh-plugin.com](https://awesome-dsh-plugin.com) 使用的社区目录；收录后更容易在市场中被发现。
-- **GitHub Release tarball** — `dsh-data-console-1.1.0.tgz`，附在 `v1.1.0` Release 上，可用 `dsh plugin add ./…tgz` 安装。
+- **GitHub Release tarball** — `dsh-data-console-1.1.1.tgz`，附在 `v1.1.1` Release 上，可用 `dsh plugin add ./…tgz` 安装。
 
 具体发布步骤见 [RELEASE.md](RELEASE.md)。
 

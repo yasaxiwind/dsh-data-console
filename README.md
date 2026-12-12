@@ -16,8 +16,7 @@ The console can manage those sources, map columns, join datasets and refresh a
 selection from the workbook. See [docs/SELECTION-IMPORT.md](docs/SELECTION-IMPORT.md)
 for the API, metadata and schema rules.
 
-Current release: **1.2.0** prepared in this checkout (not yet published); the
-latest published npm/GitHub release is **1.1.0**.
+Current release: **1.1.1**.
 
 ![Data console: a dataset list, column profile cards, a sortable table and a bar chart](docs/preview.svg)
 
@@ -49,7 +48,7 @@ rather than through a separate CLI profile. Restart if the Host asks for it.
 ### From a tarball
 
 ```sh
-dsh plugin --profile <profile> add ./dsh-data-console-1.2.0.tgz
+dsh plugin --profile <profile> add ./dsh-data-console-1.1.1.tgz
 ```
 
 ### From this folder (development)
@@ -159,9 +158,9 @@ See [RELEASE.md](RELEASE.md) for the npm, GitHub, plugin-market and catalog step
 
 - **npm** — `dsh-data-console` on the public registry (and automatically on the npmmirror mirror for Chinese networks). Install with the commands above.
 - **DSH plugin market index** — [`market/index.json`](market/index.json) is a format-1 index. Host it on any https URL (for example raw GitHub, jsDelivr or GitHub Pages) and add it in **Plugins → Discover → Index sources**:
-  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.1.0/market/index.json`.
+  `https://cdn.jsdelivr.net/gh/yasaxiwind/dsh-data-console@v1.1.1/market/index.json`.
 - **awesome-dsh-plugin catalog** — the curated catalog behind the [dsh-market](https://dshmarket.com) app and [awesome-dsh-plugin.com](https://awesome-dsh-plugin.com); listing there makes the plugin discoverable in the community market.
-- **GitHub Release tarball** — `dsh-data-console-1.1.0.tgz` attached to the `v1.1.0` release, installable with `dsh plugin add ./…tgz`.
+- **GitHub Release tarball** — `dsh-data-console-1.1.1.tgz` attached to the `v1.1.1` release, installable with `dsh plugin add ./…tgz`.
 
 See [RELEASE.md](RELEASE.md) for the exact publish steps.
 

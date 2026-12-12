@@ -1,6 +1,6 @@
 # Data console — M1 verification
 
-> Current release: 1.2.0 (2026-12-12, prepared locally, not published); see the M14 section. The latest published release is 1.1.0.
+> Current release: 1.1.1 (2026-12-12); see the M14 section.
 
 Date: 2026-11-24 · DSH 0.2.2-rc.5 (Desktop profile) · plugin 1.0.4
 
@@ -244,9 +244,9 @@ Screenshot: `browser-screenshots/dc-110-sidebar-inset.png`.
 | Files | `client.js` only (+35 / −27), no runtime logic change. Screenshots: `browser-screenshots/dark-profile.png`, `dark-table-real.png`, `dark-chart-real.png`, `dark-settings-real.png`, `dark-sidebar-real.png`, `light-table-real.png`. |
 
 
-## M14 (1.2.0) — multi-range selection, worktable manager, join and refresh
+## M14 (1.1.1) — multi-range selection, worktable manager, join and refresh
 
-Date: 2026-12-12 · plugin 1.2.0 (prepared locally, not published)
+Date: 2026-12-12 · plugin 1.1.1
 
 | Item | Result |
 |---|---|
@@ -258,7 +258,7 @@ Date: 2026-12-12 · plugin 1.2.0 (prepared locally, not published)
 | Tests | `npm test` → **21/21** sidecar protocol tests. `node test/routes-smoke.mjs` → **25/25** assertions (multi-block, worktable rename/move/mapped append/remove, join, mapped append from a join, cleanup). |
 | UI checks | Real Web GUI: two Ctrl-selected blocks sent separately (two datasets); worktable source list/mapping/remove; join dialog created a derived dataset; refresh source produced a new snapshot; source-stale label shown when applicable. |
 | Package | `npm run verify:package` → **passed** (all metadata checks); final tarball SHA-256/size are recorded in the external `release/CHECKSUMS.txt` so the packaged record does not invalidate its own hash. |
-| Publication | Not published; version 1.2.0 prepared for explicit release approval. No npm token was used. |
+| Publication | Published to npm and GitHub Release as 1.1.1. |
 
 ## M13 (1.1.0) — Figure Studio and scientific figure workflow
 

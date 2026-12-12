@@ -1,6 +1,6 @@
-# Excel 选区导入与工作集接口（1.2.0）
+# Excel 选区导入与工作集接口（1.1.1）
 
-本文档记录 `dsh-data-console` 与 `dsh-excel-limited-editor` 之间的选区协议，以及 1.2.0 新增的工作集管理、列映射、连接和刷新接口。
+本文档记录 `dsh-data-console` 与 `dsh-excel-limited-editor` 之间的选区协议，以及 1.1.1 新增的工作集管理、列映射、连接和刷新接口。
 
 ## 1. 设置
 
@@ -112,7 +112,7 @@ Excel 发送面板读取该值作为默认值，并允许单次覆盖。持久�
 
 `GET /api/data-console/worktable?dataset=<id>`
 
-返回 `dataset`、`columns` 和 `sources`。工作集必须由 1.2.0 创建或重新追加，来源才带 `rowCount`；旧工作集没有行数，不能安全移除/重排。
+返回 `dataset`、`columns` 和 `sources`。工作集必须由 1.1.1 创建或重新追加，来源才带 `rowCount`；旧工作集没有行数，不能安全移除/重排。
 
 `POST /api/data-console/worktable`
 
